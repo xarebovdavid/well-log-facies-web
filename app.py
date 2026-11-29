@@ -273,13 +273,13 @@ with tab_help:
 with tab_model:
     h = info["holdout"]
     st.markdown(f"**CatBoost**, обучен на {len(info['train_wells'])} скважинах "
-                f"({info['training_rows']} интервалов). Проверка — на скважинах, которых модель не видела: "
-                f"{', '.join(h['holdout_wells'])} ({h['holdout_rows']} интервалов).")
+                f"({info['training_rows']} точек замера). Контрольная скважина: "
+                f"{', '.join(h['holdout_wells'])} ({h['holdout_rows']} точек замера).")
     c1, c2, c3 = st.columns(3)
     c1.metric("Точное совпадение с керном", f"{h['accuracy']:.0%}")
     c2.metric("Совпадение с точностью до соседней фации", f"{h['accuracy_adjacent']:.0%}",
               help="Соседние фации геологически близки (например, крупно- и мелкозернистый алевролит)")
-    c3.metric("Macro F1", f"{h['macro_f1']:.2f}", help="Среднее качество по всем 9 фациям одинаково — "
+    c3.metric("Macro F1", f"{h['macro_f1']:.2f}", help="Среднее значение F1 по восьми фациям контрольной скважины: "
                                                         "редкие фации весят столько же, сколько частые")
     left, right = st.columns(2)
     left.plotly_chart(confusion_fig(h["confusion_matrix"], "Какие фации модель путает"),
@@ -291,8 +291,8 @@ with tab_model:
                       margin=dict(l=10, r=10, t=50, b=10))
     right.plotly_chart(fig, use_container_width=True)
     rec = pd.DataFrame({"Фация": [LABELS[int(k)] for k in h["recall"]],
-                        "Доля найденных": [f"{v:.0%}" for v in h["recall"].values()]})
-    st.markdown("**Насколько хорошо модель находит каждую фацию** (на проверочных скважинах)")
+                        "Доля найденных": [f"{v:.0%}" if v is not None else "Нет замеров" for v in h["recall"].values()]})
+    st.markdown("**Насколько хорошо модель находит каждую фацию** (на CROSS H CATTLE)")
     st.dataframe(rec, hide_index=True, use_container_width=True)
 
 with tab_main:

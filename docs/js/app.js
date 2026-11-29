@@ -24,7 +24,7 @@ const state = {
 };
 
 // Версия в адресе: после обновления модели браузер не возьмёт старые файлы из кэша.
-const VERSION = "?v=4";
+const VERSION = "?v=cross1";
 // В некоторых сетях github.io отвечает очень медленно. Если основной адрес не успел
 // за пару секунд, тот же файл параллельно запрашивается с запасного — берём первый ответ.
 const MIRROR = "https://raw.githubusercontent.com/xarebovdavid/well-log-facies-web/main/docs/";
@@ -65,7 +65,7 @@ async function openExample() {
     setBusy(true);
     const text = await fetchText("data/example.csv");
     // глубины в датасете Hugoton–Panoma записаны в футах
-    await startWith({ ...parseCSV(text), depthUnit: "фут" }, "Пример: две скважины, которых модель не видела при обучении");
+    await startWith({ ...parseCSV(text), depthUnit: "фут" }, "Пример: CROSS H CATTLE");
   } catch { toast("Не удалось загрузить пример.", "error"); } finally { setBusy(false); }
 }
 
@@ -302,11 +302,11 @@ function renderMatrix(el, cm) {
 // ---------- раздел «О модели» ----------
 function renderModelView(info) {
   const h = info.holdout;
-  $("#model-lead").textContent = `Прогноз для загруженного файла рассчитывает CatBoost. В обучающей выборке ${info.train_wells.length} скважин (${points(info.training_rows)}). Графики ниже показывают результат этой модели на скважинах ${h.holdout_wells.join(" и ")} (${points(h.holdout_rows)}).`;
+  $("#model-lead").textContent = `Прогноз для загруженного файла рассчитывает CatBoost. В обучающей выборке ${info.train_wells.length} скважин (${points(info.training_rows)}). Ниже — результаты на отдельной скважине CROSS H CATTLE: 501 замер, восемь фаций по керну.`;
   const cards = [
     { key: "acc", label: "Точное совпадение с керном", text: pct(h.accuracy) },
     { key: "adj", label: "С точностью до соседней фации", text: pct(h.accuracy_adjacent), tone: "good", sub: "соседние фации геологически близки" },
-    { key: "f1", label: "Macro F1", text: h.macro_f1.toFixed(2).replace(".", ","), sub: "редкие фации весят как частые" },
+    { key: "f1", label: "Macro F1", text: h.macro_f1.toFixed(2).replace(".", ","), sub: "среднее по восьми фациям контрольной скважины" },
   ];
   $("#model-metrics").innerHTML = cards.map(metricCard).join("");
   renderMatrix($("#model-matrix"), h.confusion_matrix);
@@ -321,7 +321,7 @@ function renderModelView(info) {
   $("#model-recall").innerHTML = FACIES_IDS.map((k, i) => {
     const v = h.recall[k];
     return `<li style="--i:${i}"><span class="bar-label"><i style="background:${FACIES[k].color}"></i><b>${FACIES[k].code}</b> ${FACIES[k].name}</span>
-      <span class="bar-value">${pct(v)}</span><span class="bar"><i style="--w:${v * 100}%;background:${FACIES[k].color}"></i></span></li>`;
+      <span class="bar-value">${v == null ? "нет замеров" : pct(v)}</span><span class="bar"><i style="--w:${(v ?? 0) * 100}%;background:${FACIES[k].color}"></i></span></li>`;
   }).join("");
 }
 
@@ -342,8 +342,8 @@ function renderCalibration(bins) {
     }).join("");
 
   // те же цифры — в справке «Как читать планшет»
-  $("#guide-threshold").textContent = `На проверочных скважинах при уверенности ниже 50% прогноз попадал в ту же или соседнюю фацию в ${pct(share(below, "near"))} точек замера, а при уверенности от 50% — в ${pct(share(above, "near"))}.`;
-  $("#guide-caveat").textContent = `На проверочных скважинах даже при уверенности от ${pct(top.from)} точное совпадение с керном было только в ${pct(top.exact / top.n)} точек (с точностью до соседней фации — в ${pct(top.near / top.n)}).`;
+  $("#guide-threshold").textContent = `На CROSS H CATTLE при уверенности ниже 50% прогноз попадал в ту же или соседнюю фацию в ${pct(share(below, "near"))} точек замера, а при уверенности от 50% — в ${pct(share(above, "near"))}.`;
+  $("#guide-caveat").textContent = `На CROSS H CATTLE даже при уверенности от ${pct(top.from)} точное совпадение с керном было только в ${pct(top.exact / top.n)} точек (с точностью до соседней фации — в ${pct(top.near / top.n)}).`;
 }
 
 function renderFormatView() {

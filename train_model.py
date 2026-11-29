@@ -13,7 +13,6 @@ import numpy as np
 import pandas as pd
 from catboost import CatBoostClassifier
 from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, recall_score
-from sklearn.model_selection import GroupShuffleSplit
 
 from facies import ADJACENT, FEATURES
 
@@ -25,9 +24,8 @@ INFO_PATH = ROOT / "models" / "catboost_depth4_info.json"
 PARAMS = dict(iterations=500, depth=4, learning_rate=0.05, loss_function="MultiClass", random_seed=42)
 
 df = pd.read_csv(DATA_PATH)
-splitter = GroupShuffleSplit(n_splits=1, test_size=0.2, random_state=42)
-dev_idx, hold_idx = next(splitter.split(df, df["Facies"], df["Well Name"]))
-dev, hold = df.iloc[dev_idx], df.iloc[hold_idx]
+hold = df[df["Well Name"] == "CROSS H CATTLE"]
+dev = df[~df["Well Name"].isin(["CROSS H CATTLE", "Recruit F9"])]
 
 # 1) Честная проверка: учимся только на скважинах разработки,
 #    проверяем на скважинах, которых модель не видела.
@@ -43,8 +41,8 @@ metrics = {
     "holdout_rows": int(len(hold)),
     "accuracy": float(accuracy_score(y_true, y_pred)),
     "accuracy_adjacent": float(adjacent_ok.mean()),
-    "macro_f1": float(f1_score(y_true, y_pred, average="macro", labels=classes, zero_division=0)),
-    "recall": {str(c): float(r) for c, r in zip(classes, recall_score(
+    "macro_f1": float(f1_score(y_true, y_pred, average="macro", labels=np.unique(y_true), zero_division=0)),
+    "recall": {str(c): float(r) if c in y_true else None for c, r in zip(classes, recall_score(
         y_true, y_pred, labels=classes, average=None, zero_division=0))},
     "confusion_matrix": confusion_matrix(y_true, y_pred, labels=classes).tolist(),
 }

@@ -460,3 +460,24 @@ body.busy .loader { opacity: 1; transform: translate(-50%, 0); }
 @media (prefers-reduced-motion:reduce) {
   *,*::before,*::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* Светлая палитра конкурсной версии. */
+:root {color-scheme:light;--bg:#fff;--surface:#f4f8fc;--surface-2:#e7eff6;--surface-3:#dbe8f2;--line:#cbd9e3;--line-strong:#91a8ba;--text:#102e46;--muted:#465e70;--accent:#006aa5;--burgundy:#00649a;--plate:#e5f0f8;--warn:#9b3835;--good:#236449}
+.btn.primary,.btn.primary:hover {color:white;background:#00649a;border-color:#005481}
+.dropzone:hover,.dropzone:focus-visible,.chip.active {background:#e0eef9;border-color:#00649a}
+.plate figcaption span {color:#31556c}
+ .plate { --plate-ink: var(--text); }
+.plate figcaption,.plate-foot { border-color: var(--line-strong); }
+.plot-panel,.tip { --bg: white; --line: #cbd9e3; --accent: #006aa5; background: var(--bg); }
+.plot-panel { --c-gr:#246a41; --c-ild:#934125; --c-phi:#006f9a; --c-dphi:#635594; --c-pe:#815a12; --c-conf:#984325; }
+.toolbar,.plot-head { background: var(--surface); }
+.plot-body { background: white; }
+.grid line { stroke: #dfe8ee; }
+.cursor { border-color: #41647b; }
+.help-btn b { color: white; }
+.tip { box-shadow: 0 6px 24px #15344a26; }
+
+.mx-cell {background:color-mix(in srgb,#8fb9d8 calc(var(--v)*80%),#f0f5f8)}
+.mx-cell.diag {background:color-mix(in srgb,#94c6b1 calc(var(--v)*85%),#eff7f2)}
+.bar i {background:#347fa9}
+.toast.error {color:#fff}
