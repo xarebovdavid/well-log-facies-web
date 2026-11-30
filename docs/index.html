@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#ffffff">
   <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
   <link rel="preload" href="assets/fonts/OpenGOSTtypeB-Regular.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=cross1">
+  <link rel="stylesheet" href="css/style.css?v=choice1">
 </head>
 <body>
   <header class="nav">
@@ -23,6 +23,22 @@
     </nav>
   </header>
 
+  <template id="choice-table">
+    <table><thead><tr><th scope="col">Модель</th><th scope="col">Macro F1</th><th scope="col">Верно<br>из 501</th><th scope="col">Песчаник<br>из 158</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><label><input type="radio" value="base" checked> CatBoost</label></th><td>0,350</td><td>201</td><td>39</td></tr>
+      <tr><th scope="row"><label><input type="radio" value="weighted"> CatBoost с весами</label></th><td>0,356</td><td>202</td><td>50</td></tr>
+    </tbody></table>
+    <p>Macro F1 даёт каждой фации одинаковый вес при оценке. При обучении второго варианта редкие фации получают больший вес.</p>
+  </template>
+  <dialog id="model-dialog" aria-labelledby="switch-title"><form method="dialog" class="model-choice">
+    <h2 id="switch-title">Пересчитать прогноз</h2>
+    <p>Сравнение на CROSS H CATTLE. Для расчёта используются уже загруженные данные.</p>
+    <div id="choice-work"></div>
+    <p id="edit-warning" hidden>При пересчёте ручные правки интервалов будут сброшены. Чтобы сохранить их, сначала скачайте результат.</p>
+    <button class="btn primary" value="apply">Рассчитать</button>
+    <button class="btn ghost" value="cancel">Отмена</button>
+  </form></dialog>
   <main>
     <!-- ================= СКВАЖИНА ================= -->
     <section class="view active" id="view-analysis">
@@ -34,6 +50,12 @@
           <h1>Литология<br><em>по каротажу</em></h1>
           <p class="lead">Загрузите кривые ГИС, сравните прогноз фаций с керном и уточните разметку по глубине.</p>
 
+          <section class="model-choice" aria-labelledby="choice-title">
+            <h2 id="choice-title">Модель для прогноза</h2>
+            <p>Контрольная скважина CROSS H CATTLE · 501 замер · 8 фаций</p>
+            <div id="choice-home"></div>
+            <a href="research/">Как проверяли модели</a>
+          </section>
           <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Загрузить файл скважины">
             <svg class="drop-icon" viewBox="0 0 48 48" width="44" height="44" aria-hidden="true">
               <path d="M24 32V10m0 0-8 8m8-8 8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
@@ -108,6 +130,7 @@
             <div class="chips" id="wells" role="tablist" aria-label="Скважины"></div>
           </div>
           <div class="ws-actions">
+            <button class="btn ghost small" id="change-model">Сравнить и сменить модель</button>
             <button class="btn ghost small" id="open-mapping">Столбцы и единицы</button>
             <button class="btn ghost small" id="new-file">Другой файл</button>
           </div>
@@ -294,6 +317,6 @@
   <div class="loader" role="status"><i></i>Загружаю модель и данные…</div>
   <input type="file" id="file" accept=".csv,.txt,.xlsx,.xls,.las" hidden>
 
-  <script type="module" src="js/app.js?v=cross1"></script>
+  <script type="module" src="js/app.js?v=choice1"></script>
 </body>
 </html>

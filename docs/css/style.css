@@ -481,3 +481,16 @@ body.busy .loader { opacity: 1; transform: translate(-50%, 0); }
 .mx-cell.diag {background:color-mix(in srgb,#94c6b1 calc(var(--v)*85%),#eff7f2)}
 .bar i {background:#347fa9}
 .toast.error {color:#fff}
+
+.model-choice { margin: 1.25rem 0; }
+.model-choice h2 { font-size: 1.5rem; }
+.model-choice p,.model-choice a { font-size: .96rem; }
+.model-choice table { width: 100%; border-collapse: collapse; margin: .5rem 0; }
+.model-choice th,.model-choice td { position: static; background: transparent; color: var(--text); text-align: right; border-bottom: 1px solid var(--line); padding: .3rem; font-size: .95rem; }
+.model-choice th { white-space: normal; }
+.model-choice th:first-child { text-align: left; }
+.model-choice label { display: inline-flex; align-items: center; gap: .3rem; cursor: pointer; }
+.model-choice input { accent-color: var(--accent); }
+.model-choice tr:has(:checked) { background: var(--surface-2); }
+#model-dialog form { margin: 0; padding: 1.5rem; }
+#model-dialog button { margin-top: 1rem; }

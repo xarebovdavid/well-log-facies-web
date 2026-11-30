@@ -13,10 +13,13 @@
 from pathlib import Path
 import json
 import tempfile
+import argparse
 
 import numpy as np
 import pandas as pd
 from catboost import CatBoostClassifier
+
+from sklearn.metrics import confusion_matrix, f1_score
 
 from facies import ADJACENT, FEATURES
 
@@ -25,9 +28,24 @@ WEB = ROOT / "docs"
 (WEB / "model").mkdir(parents=True, exist_ok=True)
 (WEB / "data").mkdir(parents=True, exist_ok=True)
 
-model = CatBoostClassifier()
-model.load_model(str(ROOT / "models" / "catboost_depth4.cbm"))
-info = json.loads((ROOT / "models" / "catboost_depth4_info.json").read_text(encoding="utf-8"))
+parser = argparse.ArgumentParser()
+parser.add_argument("--weighted", action="store_true", help="Выгрузить вариант SqrtBalanced")
+weighted = parser.parse_args().weighted
+info = json.loads((ROOT / "models/catboost_depth4_info.json").read_text())
+df = pd.read_csv(ROOT / "data/facies_data.csv")
+destination = WEB / "model"
+if weighted:
+    destination = destination / "weighted"
+    destination.mkdir(exist_ok=True)
+    dev = df[df["Well Name"].isin(info["train_wells"])]
+    model = CatBoostClassifier(**info["parameters"], auto_class_weights="SqrtBalanced",
+                               thread_count=2, verbose=False, allow_writing_files=False)
+    model.fit(dev[FEATURES], dev["Facies"])
+    info["parameters"]["auto_class_weights"] = "SqrtBalanced"
+    info["feature_importance"] = dict(zip(FEATURES, model.get_feature_importance()))
+else:
+    model = CatBoostClassifier()
+    model.load_model(str(ROOT / "models/catboost_depth4.cbm"))
 
 with tempfile.TemporaryDirectory() as tmp:
     path = Path(tmp) / "model.json"
@@ -49,7 +67,7 @@ trees = [{
 } for t in raw["oblivious_trees"]]
 
 compact = {"features": FEATURES, "classes": classes, "scale": scale, "bias": bias, "trees": trees}
-(WEB / "model" / "model.json").write_text(json.dumps(compact, separators=(",", ":")))
+(destination / "model.json").write_text(json.dumps(compact, separators=(",", ":")))
 
 
 def predict_proba(x):
@@ -67,7 +85,6 @@ def predict_proba(x):
     return e / e.sum(axis=1, keepdims=True)
 
 
-df = pd.read_csv(ROOT / "data" / "facies_data.csv")
 want = model.predict_proba(df[FEATURES])
 got = predict_proba(df[FEATURES].to_numpy())
 diff = float(np.abs(want - got).max())
@@ -84,12 +101,23 @@ pred = np.asarray(classes)[want[hold].argmax(axis=1)]
 truth = df.loc[hold, "Facies"].to_numpy()
 exact = pred == truth
 near = np.array([p == t or p in ADJACENT[t] for t, p in zip(truth, pred)])
+matrix = confusion_matrix(truth, pred, labels=classes)
+info["holdout"].update(
+    accuracy=float(exact.mean()), accuracy_adjacent=float(near.mean()),
+    macro_f1=float(f1_score(truth, pred, labels=np.unique(truth), average="macro")),
+    confusion_matrix=matrix.tolist(),
+    recall={str(c): float(row[i] / row.sum()) if row.sum() else None
+            for i, (c, row) in enumerate(zip(classes, matrix))},
+)
 edges = [0, 0.4, 0.5, 0.6, 0.7, 0.8, 1]
 info["holdout"]["confidence_bins"] = [{
     "from": lo, "to": hi,
     "n": int(sel.sum()), "exact": int(exact[sel].sum()), "near": int(near[sel].sum()),
 } for lo, hi in zip(edges, edges[1:]) for sel in [(conf >= lo) & ((conf < hi) | (hi == 1))]]
-(WEB / "model" / "info.json").write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")
+(destination / "info.json").write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")
+
+if weighted:
+    raise SystemExit(0)
 
 (WEB / "_ref.json").write_text(json.dumps({
     "x": df[FEATURES].to_numpy().tolist(),
@@ -102,5 +130,5 @@ template = pd.read_csv(ROOT / "data" / "new_well.csv").head(40).rename(columns={
 template["Depth_m"] = (template["Depth_m"] * 0.3048).round(6)
 template.to_csv(WEB / "data" / "template.csv", index=False)
 
-size = (WEB / "model" / "model.json").stat().st_size / 1024
+size = (destination / "model.json").stat().st_size / 1024
 print(f"Модель для сайта: {size:.0f} КБ, деревьев: {len(trees)}, классы: {classes}")

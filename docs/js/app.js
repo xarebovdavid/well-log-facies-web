@@ -43,14 +43,56 @@ function fetchText(path) {
     .then(({ text, control }) => { attempts.forEach((c) => c !== control && c.abort()); return text; });
 }
 
-const ready = fetchText("model/model.json").then((text) => prepareModel(JSON.parse(text)));
-ready.catch(() => toast("Не удалось загрузить модель: нет связи с сервером. Обновите страницу.", "error"));
-// Описание модели нужно только разделу «О модели» и справке — расчёту оно не мешает.
-fetchText("model/info.json").then((text) => renderModelView(JSON.parse(text)))
-  .catch(() => toast("Не удалось загрузить описание модели.", "error"));
+const variants = {
+  base: { name: "CatBoost", dir: "model" },
+  weighted: { name: "CatBoost с весами", dir: "model/weighted" },
+};
+const cache = new Map();
+function modelAsset(id, file) {
+  const path = variants[id].dir + "/" + file + ".json";
+  if (!cache.has(path)) {
+    cache.set(path, fetchText(path).then(JSON.parse)
+      .then(data => file === "model" ? prepareModel(data) : data)
+      .catch(error => { cache.delete(path); throw error; }));
+  }
+  return cache.get(path);
+}
+
+let selected = "base";
+let busy = false;
+for (const place of ["home", "work"]) {
+  const target = $("#choice-" + place);
+  target.append($("#choice-table").content.cloneNode(true));
+  for (const radio of target.querySelectorAll("input")) radio.name = "model-" + place;
+}
+async function showModelInfo(id) {
+  try {
+    const info = await modelAsset(id, "info");
+    if (selected === id) renderModelView(info);
+  } catch { if (selected === id) toast("Не удалось загрузить описание модели.", "error"); }
+}
+showModelInfo(selected);
+$("#choice-home").addEventListener("change", e => {
+  selected = e.target.value;
+  showModelInfo(selected);
+});
+const modelDialog = $("#model-dialog");
+$("#change-model").addEventListener("click", () => {
+  $("#choice-work input[value=" + selected + "]").checked = true;
+  $("#edit-warning").hidden = !state.wells.some(w => w.edits.size);
+  modelDialog.returnValue = "";
+  modelDialog.showModal();
+});
+modelDialog.addEventListener("close", async () => {
+  const id = $("#choice-work :checked").value;
+  if (modelDialog.returnValue !== "apply" || selected === id || busy) return;
+  setBusy(true);
+  try { await compute(state.source, id); } finally { setBusy(false); }
+});
 
 // ---------- загрузка данных ----------
 async function openFile(file) {
+  if (busy) return;
   try {
     setBusy(true);
     const table = await readFile(file);
@@ -61,6 +103,7 @@ async function openFile(file) {
 }
 
 async function openExample() {
+  if (busy) return;
   try {
     setBusy(true);
     const text = await fetchText("data/example.csv");
@@ -76,9 +119,10 @@ function startWith(table, fileName) {
   else return compute(source); // ждём расчёт, чтобы индикатор загрузки не погас раньше времени
 }
 
-async function compute(source) {
+async function compute(source, id = selected) {
   try {
-    const model = await ready;
+    const [model, info] = await Promise.all([modelAsset(id, "model"), modelAsset(id, "info")]);
+    const activeWell = source === state.source ? well()?.name : null;
     const fallbackWell = source.fileName.replace(/\.[^.]+$/, "") || "Скважина";
     const data = buildDataset(source.table, source.mapping, { logRes: source.logRes, fallbackWell, unit: source.unit });
     state.wells = data.wells.map((w) => {
@@ -92,9 +136,13 @@ async function compute(source) {
     });
     Object.assign(state, { source, hasTruth: data.hasTruth, current: 0, filter: "all", zoom: 1 });
 
+    state.current = Math.max(0, state.wells.findIndex(w => w.name === activeWell));
+    selected = id;
+    $("#choice-home input[value=" + id + "]").checked = true;
+    renderModelView(info);
     $("#landing").hidden = true;
     $("#workspace").hidden = false;
-    $("#source").textContent = source.fileName;
+    $("#source").textContent = source.fileName + " · " + variants[id].name;
     $("#notes").innerHTML = data.notes.map((n) => `<p class="note">${esc(n)}</p>`).join("");
     showView("analysis");
     renderWells();
@@ -105,7 +153,11 @@ async function compute(source) {
   }
 }
 
-function setBusy(on) { document.body.classList.toggle("busy", on); }
+function setBusy(on) {
+  busy = on;
+  document.body.classList.toggle("busy", on);
+  $("main").inert = on;
+}
 
 // ---------- скважина ----------
 const well = () => state.wells[state.current];
@@ -262,18 +314,18 @@ function download(name, text) {
 function downloadDepth() {
   const w = well(), k = w.k, final = w.final ?? w.pred;
   const header = ["Well Name", "Depth_m", ...FEATURES, ...(w.truth ? ["Facies"] : []), "Predicted_Facies", "Confidence",
-    ...FACIES_IDS.map((id) => `P_${id}`), "Geologist_Facies", "Doubtful"];
+    ...FACIES_IDS.map((id) => `P_${id}`), "Geologist_Facies", "Doubtful", "Model"];
   const rows = Array.from(w.depth, (d, i) => [w.name, d, ...w.x[i], ...(w.truth ? [w.truth[i]] : []), w.pred[i], w.conf[i],
-    ...Array.from(w.proba.subarray(i * k, i * k + k)), final[i], w.conf[i] < state.threshold ? 1 : 0]);
+    ...Array.from(w.proba.subarray(i * k, i * k + k)), final[i], w.conf[i] < state.threshold ? 1 : 0, variants[selected].name]);
   download(`${w.name}_фации.csv`, toCSV(header, rows, state.source.table.format));
 }
 
 function downloadIntervals() {
   const w = well();
-  const header = [`Кровля, ${w.unit}`, `Подошва, ${w.unit}`, `Мощность, ${w.unit}`, "Прогноз", "Уверенность", "Сомнительно", "Решение геолога"];
+  const header = [`Кровля, ${w.unit}`, `Подошва, ${w.unit}`, `Мощность, ${w.unit}`, "Прогноз", "Уверенность", "Сомнительно", "Решение геолога", "Модель"];
   const rows = w.intervals.map((r) => {
     const top = w.depth[r.from], bottom = w.depth[r.to] + w.step;
-    return [top, bottom, bottom - top, faciesLabel(r.value), r.conf, r.conf < state.threshold ? "да" : "нет", faciesLabel(w.edits.get(r.from) ?? r.value)];
+    return [top, bottom, bottom - top, faciesLabel(r.value), r.conf, r.conf < state.threshold ? "да" : "нет", faciesLabel(w.edits.get(r.from) ?? r.value), variants[selected].name];
   });
   download(`${w.name}_интервалы.csv`, toCSV(header, rows, state.source.table.format));
 }
@@ -302,7 +354,7 @@ function renderMatrix(el, cm) {
 // ---------- раздел «О модели» ----------
 function renderModelView(info) {
   const h = info.holdout;
-  $("#model-lead").textContent = `Прогноз для загруженного файла рассчитывает CatBoost. В обучающей выборке ${info.train_wells.length} скважин (${points(info.training_rows)}). Ниже — результаты на отдельной скважине CROSS H CATTLE: 501 замер, восемь фаций по керну.`;
+  $("#model-lead").textContent = `Выбрана модель ${variants[selected].name}. В обучающей выборке ${info.train_wells.length} скважин (${points(info.training_rows)}). Ниже — результаты на отдельной скважине CROSS H CATTLE: 501 замер, восемь фаций по керну.`;
   const cards = [
     { key: "acc", label: "Точное совпадение с керном", text: pct(h.accuracy) },
     { key: "adj", label: "С точностью до соседней фации", text: pct(h.accuracy_adjacent), tone: "good", sub: "соседние фации геологически близки" },
