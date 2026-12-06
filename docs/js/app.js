@@ -1,8 +1,8 @@
-// Главный сценарий сайта: загрузка файла → расчёт → планшет, интервалы, сравнение с керном.
+// Главный сценарий сайта: загрузка файла → расчет → планшет, интервалы, сравнение с керном.
 import { FACIES, FACIES_IDS, FEATURES, FIELD_HELP, faciesLabel, isNear } from "./facies.js?v=4";
 import { predict, prepareModel } from "./model.js?v=4";
 import { FIELDS, REQUIRED, buildDataset, guessMapping, missingFields, parseCSV, readFile, toCSV } from "./parse.js?v=5";
-import { createPlot, tooltipHTML } from "./plot.js?v=section1";
+import { createPlot, tooltipHTML } from "./plot.js?v=text1";
 
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
@@ -24,10 +24,10 @@ const state = {
   threshold: 0.5, zoom: 1, filter: "all", plot: null,
 };
 
-// Версия в адресе: после обновления модели браузер не возьмёт старые файлы из кэша.
+// Версия в адресе: после обновления модели браузер не возьмет старые файлы из кэша.
 const VERSION = "?v=cross1";
 // В некоторых сетях github.io отвечает очень медленно. Если основной адрес не успел
-// за пару секунд, тот же файл параллельно запрашивается с запасного — берём первый ответ.
+// за пару секунд, тот же файл параллельно запрашивается с запасного — берем первый ответ.
 const MIRROR = "https://raw.githubusercontent.com/xarebovdavid/well-log-facies-web/main/docs/";
 
 function fetchText(path) {
@@ -117,7 +117,7 @@ function startWith(table, fileName) {
   const guess = guessMapping(table.columns);
   const source = { table, fileName, mapping: guess.mapping, logRes: guess.logRes, unit: table.depthUnit ?? "м" };
   if (missingFields(guess.mapping).length) openMapping(source);
-  else return compute(source); // ждём расчёт, чтобы индикатор загрузки не погас раньше времени
+  else return compute(source); // ждем расчет, чтобы индикатор загрузки не погас раньше времени
 }
 
 async function compute(source, id = selected) {
@@ -250,7 +250,7 @@ function renderComposition() {
   for (let i = from; i <= to; i++) counts[classes[i]]++;
   const total = to - from + 1;
   const scope = w.section ? `${num(w.depth[from], 6)}–${num(w.depth[to], 6)} м · ${points(total)}` : "Вся скважина";
-  $("#composition-scope").textContent = `${scope}. Доли фаций ${w.final ? "с учётом правок" : "по прогнозу"}`;
+  $("#composition-scope").textContent = `${scope}. Доли фаций ${w.final ? "с учетом правок" : "по прогнозу"}`;
   $("#clear-section").hidden = !w.section;
   $("#edit-section").hidden = !w.section;
   const max = Math.max(...Object.values(counts));
@@ -506,13 +506,13 @@ function renderCalibration(bins) {
 
 function renderFormatView() {
   const groups = [
-    { title: "Нужны для расчёта", note: "Без этих столбцов модель не посчитает прогноз.", fields: [
+    { title: "Нужны для расчета", note: "Без этих столбцов модель не посчитает прогноз.", fields: [
       ["Depth"], ["GR"],
       ["ILD_log10", "Можно дать сопротивление в Ом·м (столбец ILD или RT) — логарифм посчитается сам."],
       ["DeltaPHI"], ["PHIND"], ["PE"], ["NM_M"],
       ["RELPOS", "Если его нет, достаточно столбца с пластом — положение посчитается."],
     ] },
-    { title: "По желанию", note: "Расчёт работает и без них.", fields: [
+    { title: "По желанию", note: "Расчет работает и без них.", fields: [
       ["Well Name", "Нужен, если в файле несколько скважин."],
       ["Facies", "Если есть, сайт сравнит прогноз с керном."],
       ["Formation", "Нужен только чтобы посчитать RELPOS."],

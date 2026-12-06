@@ -204,7 +204,7 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
 .th-title i { flex: none; width: 14px; height: 0; border-top: 2.5px solid currentColor; border-radius: 2px; }
 .th-title i.dash { border-top-style: dashed; border-top-width: 2px; border-radius: 0; }
 .th-series { display: inline-flex; align-items: center; gap: 5px; margin-right: 8px; }
-/* уверенность — расчёт модели, а не каротаж: трек выделен, чтобы их не путали */
+/* уверенность — расчет модели, а не каротаж: трек выделен, чтобы их не путали */
 .th.model, .track.model { background: rgba(0, 121, 194, 0.06); border-left-color: rgba(0, 121, 194, 0.4); }
 .th.model .th-title { color: var(--accent); }
 .th-scale { display: flex; justify-content: space-between; margin-top: 4px; font: 400 0.84rem var(--font); color: var(--muted); }
@@ -376,7 +376,7 @@ dialog::backdrop { background: rgba(4, 7, 14, 0.7); backdrop-filter: blur(6px); 
 .toast { padding: 14px 18px; border-radius: 14px; border: 1px solid var(--line-strong); background: var(--surface); box-shadow: 0 20px 50px -20px #000; font-size: 0.92rem; animation: fade 0.35s var(--ease); }
 .toast.error { border-color: rgba(255, 107, 107, 0.6); background: #45292d; }
 .toast.out { animation: fade 0.3s reverse forwards; }
-/* индикатор: виден, пока сайт ждёт модель или данные */
+/* индикатор: виден, пока сайт ждет модель или данные */
 .loader {
   position: fixed; left: 50%; bottom: 28px; z-index: 55; transform: translate(-50%, 20px);
   display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-radius: 3px;
@@ -419,7 +419,7 @@ body.busy .loader { opacity: 1; transform: translate(-50%, 0); }
 }
 
 
-/* Общая шкала показателей и отдельное тёмное поле для чтения кривых. */
+/* Общая шкала показателей и отдельное темное поле для чтения кривых. */
 .metrics { gap: 0; border-block: 1px solid var(--line-strong); }
 .metric { min-width: 0; border: 0; border-right: 1px solid var(--line); border-radius: 0; }
 .metric:last-child { border: 0; }

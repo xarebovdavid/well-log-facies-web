@@ -33,7 +33,7 @@ export async function readFile(file) {
   return parseCSV(text);
 }
 
-// Русские файлы часто в Windows-1251 — пробуем UTF-8, иначе её.
+// Русские файлы часто в Windows-1251 — пробуем UTF-8, иначе ее.
 function decodeText(buffer) {
   try {
     return new TextDecoder("utf-8", { fatal: true }).decode(buffer);
@@ -144,7 +144,7 @@ export function missingFields(mapping) {
   return REQUIRED.filter((f) => !mapping[f] && !(f === "RELPOS" && mapping.Formation));
 }
 
-/** Таблица + соответствие столбцов → скважины, готовые к расчёту. */
+/** Таблица + соответствие столбцов → скважины, готовые к расчету. */
 export function buildDataset(table, mapping, { logRes, fallbackWell, unit = "м" }) {
   const metresPerUnit = unit === "фут" ? 0.3048 : 1;
   const at = Object.fromEntries(FIELDS.map((f) => [f, mapping[f] ? table.columns.indexOf(mapping[f]) : -1]));

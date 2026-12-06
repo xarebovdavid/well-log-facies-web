@@ -1,4 +1,4 @@
-// Расчёт модели CatBoost в браузере.
+// Расчет модели CatBoost в браузере.
 // Формат model.json и алгоритм описаны в export_web_model.py — там же сверка с Python.
 
 /** raw — содержимое model.json. */
