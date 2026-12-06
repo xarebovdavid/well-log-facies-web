@@ -42,6 +42,12 @@ code { background: var(--surface-2); padding: .1em .3em; font-size: .88em; }
 .lead { max-width: 58ch; font-size: clamp(1rem,1.45vw,1.22rem); line-height: 1.52; }
 .nav { position: sticky; top: 0; z-index: 30; min-height: var(--nav-h); display: flex; justify-content: space-between; align-items: center; padding: 0 max(5vw,calc((100vw - 1290px)/2)); border-bottom: 1px solid var(--line-strong); background: var(--bg); }
 .brand { display: inline-flex; gap: .7rem; align-items: center; font: 700 1.14rem var(--font); text-decoration: none; color: var(--text); }
+.brand img { display: block; object-fit: contain; }
+@media (max-width: 760px) {
+  .brand { gap: 5px; }
+  .brand .gazprom-logo { width: clamp(55px, 16vw, 72px); height: auto; }
+  .brand .contest-logo { width: clamp(40px, 11vw, 48px); height: auto; }
+}
 .tabs { display: flex; align-self: stretch; gap: clamp(12px,2.6vw,40px); }
 .tab { border: 0; padding: 0; background: transparent; font-weight: 550; color: var(--muted); position: relative; cursor: pointer; }
 .tab::after { content: ""; position: absolute; height: 3px; bottom: 0; left: 0; right: 0; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform .24s var(--ease); }
@@ -272,18 +278,26 @@ table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 th { position: sticky; top: 0; z-index: 1; padding: 11px 14px; text-align: left; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.03em; color: var(--muted); background: var(--surface-2); border-bottom: 1px solid var(--line-strong); white-space: nowrap; }
 td { padding: 9px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
 tr:last-child td { border-bottom: 0; }
-.intervals tbody tr { cursor: pointer; transition: background 0.15s; }
-.intervals tbody tr:hover { background: rgba(255, 255, 255, 0.045); }
+.interval-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
+.interval-controls .chips { margin-top: 0; }
+.interval-depth {
+  border: 0; padding: 3px 0; background: transparent; color: var(--accent-hover);
+  text-decoration: underline; text-underline-offset: .18em; cursor: pointer;
+}
+.interval-detail { display: block; font-size: .78rem; color: var(--muted); }
+.intervals .doubt td:nth-child(3) { color: var(--warn); }
+.intervals .doubt td:nth-child(3) .interval-detail { color: inherit; }
+@media (max-width: 540px) {
+  .intervals th,.intervals td { padding: 8px 5px; }
+  .intervals th { white-space: normal; }
+  .intervals .interval-edit { padding-inline: 6px; }
+}
 .intervals tr.doubt td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
 .intervals tr.changed { background: rgba(0, 121, 194, 0.08); }
 .intervals tr.empty td { padding: 28px; text-align: center; color: var(--muted); cursor: default; }
 .facies-chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px 2px 7px; border-radius: 3px; font-size: 0.82rem; background: var(--surface-3); }
 .facies-chip i { width: 9px; height: 9px; border-radius: 3px; }
 .facies-name { color: var(--muted); font-size: 0.85rem; }
-.conf { display: flex; align-items: center; gap: 10px; }
-.conf-bar { width: 90px; height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
-.conf-bar i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
-tr.doubt .conf-bar i { background: var(--warn); }
 select {
   max-width: 100%; padding: 7px 30px 7px 10px; border-radius: 9px; border: 1px solid var(--line-strong);
   font: 500 0.85rem var(--font); color: var(--text); cursor: pointer; appearance: none; -webkit-appearance: none;
@@ -291,7 +305,6 @@ select {
   transition: border-color 0.2s;
 }
 select:hover { border-color: rgba(190, 183, 181, 0.55); }
-tr.changed select { border-color: var(--accent); }
 /* ============ Справка и формат данных: списки «термин — пояснение» ============ */
 .guide { display: grid; gap: 16px; margin: 0; max-height: min(62vh, 620px); overflow: auto; padding-right: 6px; }
 .guide dt { font-weight: 700; color: var(--accent); }
@@ -489,3 +502,21 @@ body.busy .loader { opacity: 1; transform: translate(-50%, 0); }
 .model-choice tr:has(:checked) { background: var(--surface-2); }
 #model-dialog form { margin: 0; padding: 1.5rem; }
 #model-dialog button { margin-top: 1rem; }
+
+.section-controls {
+  display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px;
+  padding: 12px; background: var(--surface);
+}
+.section-controls label { display: grid; gap: 3px; font-size: .85rem; }
+.section-controls input {
+  width: 8ch; padding: 6px; border: 1px solid var(--line-strong);
+  border-radius: var(--radius); color: var(--text); background: var(--bg);
+}
+#pick-section[aria-pressed="true"] { background: var(--surface-2); border-color: var(--accent); }
+.section-status { min-height: 1.6em; padding-inline: 12px; }
+#clear-section { margin-top: 8px; }
+.section-band {
+  position: absolute; inset-inline: 0; z-index: 1; pointer-events: none;
+  background: rgb(0 121 194 / 14%); border-block: 2px solid var(--accent);
+}
+.plot-body.selecting { user-select: none; }

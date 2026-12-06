@@ -33,7 +33,7 @@ export function runs(values, depth, step) {
   return out;
 }
 
-export function createPlot(root, well, { threshold, pxPerMeter, animate, onHover }) {
+export function createPlot(root, well, { threshold, pxPerMeter, animate, onHover, onSelectDepth }) {
   const { depth, x, conf, pred, truth, final, step, unit } = well;
   const n = depth.length;
   const d0 = depth[0] - step / 2, d1 = depth[n - 1] + step / 2;
@@ -110,6 +110,7 @@ export function createPlot(root, well, { threshold, pxPerMeter, animate, onHover
         </div>`).join("")}
       ${strips.map((s, i) => `<div class="strip" style="--i:${tracks.length + i};grid-column:${tracks.length + i + 2}">${svg(stripRects(s.values))}</div>`).join("")}
       <div class="bands" style="grid-column:2 / ${2 + tracks.length}"></div>
+      <div class="section-band" hidden></div>
       <div class="cursor"></div>
     </div>`;
 
@@ -157,7 +158,14 @@ export function createPlot(root, well, { threshold, pxPerMeter, animate, onHover
     last = -1;
     onHover?.(-1);
   }
-  body.addEventListener("pointermove", move);
+  body.addEventListener("pointermove", (e) => {
+    if (!body.classList.contains("selecting")) move(e);
+  });
+  body.addEventListener("click", (e) => {
+    if (body.classList.contains("selecting")) {
+      onSelectDepth(nearest(d0 + (e.clientY - body.getBoundingClientRect().top) / pxPerMeter));
+    }
+  });
   body.addEventListener("pointerleave", leave);
 
   /** Прокрутить к интервалу и подсветить его. */
@@ -172,7 +180,19 @@ export function createPlot(root, well, { threshold, pxPerMeter, animate, onHover
     window.scrollTo({ top: target, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }
 
-  return { setThreshold, focus, height: H };
+  function showSection(indices, selecting) {
+    body.classList.toggle("selecting", selecting);
+    if (selecting) leave();
+    const band = body.querySelector(".section-band");
+    band.hidden = !indices;
+    if (indices) {
+      const [from, to] = indices;
+      band.style.top = y(depth[from] - step / 2) + "px";
+      band.style.height = Math.max(3, (depth[to] - depth[from] + step) * pxPerMeter) + "px";
+    }
+  }
+
+  return { setThreshold, focus, showSection, height: H };
 }
 
 /** Содержимое всплывающей подсказки для глубины i. */

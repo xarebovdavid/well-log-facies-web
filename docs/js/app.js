@@ -2,7 +2,7 @@
 import { FACIES, FACIES_IDS, FEATURES, FIELD_HELP, faciesLabel, isNear } from "./facies.js?v=4";
 import { predict, prepareModel } from "./model.js?v=4";
 import { FIELDS, REQUIRED, buildDataset, guessMapping, missingFields, parseCSV, readFile, toCSV } from "./parse.js?v=5";
-import { createPlot, runs, tooltipHTML } from "./plot.js?v=atlas1";
+import { createPlot, runs, tooltipHTML } from "./plot.js?v=section1";
 
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
@@ -19,7 +19,8 @@ const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const state = {
   source: null, // { table, fileName, mapping, logRes } — то, что сейчас на экране
-  wells: [], hasTruth: false, current: 0,
+  wells: [], current: 0,
+  pickingSection: false, sectionStart: null,
   threshold: 0.5, zoom: 1, filter: "all", plot: null,
 };
 
@@ -134,20 +135,18 @@ async function compute(source, id = selected) {
       });
       return { ...w, ...result, intervals, edits: new Map(), final: null, unit: "м" };
     });
-    Object.assign(state, { source, hasTruth: data.hasTruth, current: 0, filter: "all", zoom: 1 });
+    Object.assign(state, { source, current: 0, filter: "all", zoom: 1 });
 
     state.current = Math.max(0, state.wells.findIndex(w => w.name === activeWell));
     selected = id;
     $("#choice-home input[value=" + id + "]").checked = true;
     renderModelView(info);
-    $("#landing").hidden = true;
-    $("#workspace").hidden = false;
     $("#source").textContent = source.fileName + " · " + variants[id].name;
     $("#notes").innerHTML = data.notes.map((n) => `<p class="note">${esc(n)}</p>`).join("");
-    showView("analysis");
+    if (!history.state?.wellWorkspace) history.pushState({ wellWorkspace: true }, "");
+    showWellPage(true);
     renderWells();
     renderWell(true);
-    window.scrollTo({ top: 0 });
   } catch (e) {
     toast(e.message, "error");
   }
@@ -170,11 +169,13 @@ function renderWells() {
 }
 
 function renderWell(animate) {
+  state.pickingSection = false;
+  state.sectionStart = null;
   renderMetrics();
   renderPlot(animate);
+  renderSectionControls();
   renderComposition();
   renderIntervals();
-  renderCompare();
 }
 
 function doubtfulShare(w) {
@@ -216,7 +217,9 @@ function renderPlot(animate) {
     pxPerMeter: base * state.zoom,
     animate: animate && !reducedMotion,
     onHover: showTip,
+    onSelectDepth: selectSectionDepth,
   });
+  showSectionOnPlot();
 }
 
 /** Перерисовать планшет, сохранив место, на которое смотрит пользователь. */
@@ -245,47 +248,142 @@ function showTip(i, e) {
 
 function renderComposition() {
   const w = well(), counts = Object.fromEntries(FACIES_IDS.map((k) => [k, 0]));
-  for (const f of w.final ?? w.pred) counts[f]++;
+  const classes = w.final ?? w.pred;
+  const [from, to] = w.section ?? [0, classes.length - 1];
+  for (let i = from; i <= to; i++) counts[classes[i]]++;
+  const total = to - from + 1;
+  const scope = w.section ? `${num(w.depth[from], 6)}–${num(w.depth[to], 6)} м · ${points(total)}` : "Вся скважина";
+  $("#composition-scope").textContent = `${scope}. Доли фаций ${w.final ? "с учётом правок" : "по прогнозу"}`;
+  $("#clear-section").hidden = !w.section;
   const max = Math.max(...Object.values(counts));
   $("#composition").innerHTML = FACIES_IDS.map((k) => `
     <li class="${counts[k] ? "" : "absent"}" title="${esc(faciesLabel(k))}">
       <i style="background:${FACIES[k].color}"></i>
       <span class="comp-name"><b>${FACIES[k].code}</b> ${FACIES[k].name}</span>
-      <span class="comp-value">${pct(counts[k] / w.pred.length)}</span>
+      <span class="comp-value">${pct(counts[k] / total)}</span>
       <span class="comp-bar"><i style="width:${(counts[k] / max) * 100}%;background:${FACIES[k].color}"></i></span>
     </li>`).join("");
 }
+
+function showSectionOnPlot() {
+  const start = state.sectionStart;
+  state.plot.showSection(start === null ? well().section : [start, start], state.pickingSection);
+}
+
+function renderSectionControls() {
+  const w = well();
+  const [from, to] = w.section ?? [0, w.depth.length - 1];
+  $("#section-from").value = w.depth[from];
+  $("#section-to").value = w.depth[to];
+  $("#pick-section").setAttribute("aria-pressed", String(state.pickingSection));
+  $("#section-status").textContent = state.pickingSection
+    ? (state.sectionStart === null ? "Укажите первую границу на планшете." : "Укажите вторую границу на планшете.")
+    : "";
+}
+
+function applySection(indices) {
+  well().section = indices;
+  well().scopeIntervals = Boolean(indices);
+  state.pickingSection = false;
+  state.sectionStart = null;
+  showSectionOnPlot();
+  renderSectionControls();
+  renderComposition();
+  renderIntervals();
+  if (indices) {
+    const status = $("#section-status");
+    const link = document.createElement("a");
+    link.href = "#section-summary";
+    link.textContent = "Состав выбранного участка";
+    status.replaceChildren(link);
+  }
+}
+
+function selectSectionDepth(index) {
+  if (state.sectionStart === null) {
+    state.sectionStart = index;
+    showSectionOnPlot();
+    renderSectionControls();
+    return;
+  }
+  applySection([Math.min(state.sectionStart, index), Math.max(state.sectionStart, index)]);
+}
+
+$("#pick-section").addEventListener("click", () => {
+  state.pickingSection = !state.pickingSection;
+  state.sectionStart = null;
+  showSectionOnPlot();
+  renderSectionControls();
+});
+
+$("#section-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const { depth } = well();
+  const a = $("#section-from").valueAsNumber, b = $("#section-to").valueAsNumber;
+  const lo = Math.min(a, b), hi = Math.max(a, b);
+  const from = depth.findIndex(d => d >= lo);
+  const to = depth.findLastIndex(d => d <= hi);
+  if (from < 0 || to < from) {
+    $("#section-status").textContent = "В указанном диапазоне нет точек замера.";
+    return;
+  }
+  applySection([from, to]);
+});
+
+$("#clear-section").addEventListener("click", () => {
+  applySection(null);
+  $("#section-summary").focus({ preventScroll: true });
+});
 
 // ---------- интервалы ----------
 function renderIntervals() {
   const w = well();
   const isDoubt = (r) => r.conf < state.threshold;
   const isChanged = (r) => w.edits.has(r.from);
+  const scoped = Boolean(w.section && w.scopeIntervals);
+  $("#interval-scope").hidden = !w.section;
+  $("#interval-section").checked = scoped;
+  const intervals = scoped
+    ? w.intervals.filter(r => r.from <= w.section[1] && r.to >= w.section[0])
+    : w.intervals;
   const filters = [
-    ["all", "Все", w.intervals.length],
-    ["doubt", "Сомнительные", w.intervals.filter(isDoubt).length],
-    ["changed", "Изменённые", w.intervals.filter(isChanged).length],
+    ["all", "Все", intervals],
+    ["doubt", "Ниже порога", intervals.filter(isDoubt)],
+    ["changed", "С правками", intervals.filter(isChanged)],
   ];
-  $("#interval-filter").innerHTML = filters.map(([key, label, count]) =>
-    `<button class="chip${state.filter === key ? " active" : ""}" data-filter="${key}">${label}<small>${count}</small></button>`).join("");
+  for (const [key, label, rows] of filters) {
+    const filter = $("#interval-filter");
+    let button = filter.querySelector(`[data-filter="${key}"]`);
+    if (!button) {
+      button = document.createElement("button");
+      button.type = "button";
+      button.dataset.filter = key;
+      filter.append(button);
+    }
+    const active = state.filter === key;
+    button.className = active ? "chip active" : "chip";
+    button.setAttribute("aria-pressed", String(active));
+    button.innerHTML = `${label}<small>${rows.length}</small>`;
+  }
 
-  const rows = w.intervals.filter((r) => state.filter === "all" || (state.filter === "doubt" ? isDoubt(r) : isChanged(r)));
-  const options = (selected) => FACIES_IDS.map((k) =>
-    `<option value="${k}"${k === selected ? " selected" : ""}>${esc(faciesLabel(k))}</option>`).join("");
-  $("#intervals").innerHTML = rows.map((r) => {
+  const rows = filters.find(([key]) => key === state.filter)[2];
+  $("#intervals").innerHTML = rows.map(r => {
     const top = w.depth[r.from], bottom = w.depth[r.to] + w.step;
-    const f = FACIES[r.value];
+    const range = `${num(top, 2)}–${num(bottom, 2)}`;
+    const f = FACIES[w.edits.get(r.from) ?? r.value];
+    const changed = isChanged(r), doubt = isDoubt(r);
     return `
-      <tr data-from="${r.from}" data-to="${r.to}" class="${isDoubt(r) ? "doubt" : ""} ${isChanged(r) ? "changed" : ""}">
-        <td class="mono">${num(top, 2)}</td><td class="mono">${num(bottom, 2)}</td><td class="mono">${num(bottom - top, 2)} ${w.unit}</td>
-        <td><span class="facies-chip"><i style="background:${f.color}"></i><b>${f.code}</b></span> <span class="facies-name">${f.name}</span></td>
-        <td><span class="conf"><span class="conf-bar"><i style="width:${r.conf * 100}%"></i></span><span class="mono">${pct(r.conf)}</span></span></td>
-        <td><select aria-label="Решение геолога">${options(w.edits.get(r.from) ?? r.value)}</select></td>
+      <tr data-from="${r.from}" data-to="${r.to}" class="${doubt ? "doubt" : ""} ${changed ? "changed" : ""}">
+        <td><button type="button" class="interval-depth mono" title="Показать на планшете" aria-label="Показать на планшете: ${range} м">${range}</button>
+          <span class="interval-detail">${num(bottom - top, 2)} м</span></td>
+        <td><span class="facies-chip" aria-label="${esc(f.name)}" title="${esc(f.name)}"><i style="background:${f.color}"></i><b>${f.code}</b></span>
+          <span class="facies-name">${esc(f.name)}</span>
+          ${changed ? `<span class="interval-detail">Прогноз: ${FACIES[r.value].code}</span>` : ""}</td>
+        <td><span class="mono">${pct(r.conf)}</span>${doubt ? '<span class="interval-detail">Ниже порога</span>' : ""}</td>
+        <td><button type="button" class="btn ghost small interval-edit" aria-label="Изменить фацию на глубине ${range} м">Изменить</button></td>
       </tr>`;
-  }).join("") || `<tr class="empty"><td colspan="6">Таких интервалов нет</td></tr>`;
+  }).join("") || '<tr class="empty"><td colspan="4">Таких интервалов нет</td></tr>';
 
-  $("#th-top").textContent = `Кровля, ${w.unit}`;
-  $("#th-bottom").textContent = `Подошва, ${w.unit}`;
   const changed = w.edits.size;
   $("#download-depth").textContent = changed ? `Скачать результат · правок: ${changed}` : "Скачать результат";
 }
@@ -330,16 +428,7 @@ function downloadIntervals() {
   download(`${w.name}_интервалы.csv`, toCSV(header, rows, state.source.table.format));
 }
 
-// ---------- сравнение с керном и матрица ошибок ----------
-function renderCompare() {
-  const w = well();
-  $("#compare-panel").hidden = !w.truth;
-  if (!w.truth) return;
-  const cm = FACIES_IDS.map(() => FACIES_IDS.map(() => 0));
-  for (let i = 0; i < w.pred.length; i++) cm[w.truth[i] - 1][w.pred[i] - 1]++;
-  renderMatrix($("#compare-matrix"), cm);
-}
-
+// ---------- матрица ошибок модели ----------
 function renderMatrix(el, cm) {
   const head = `<span class="mx-corner">керн ↓ · прогноз →</span>` + FACIES_IDS.map((k) => `<span class="mx-head" title="${esc(faciesLabel(k))}">${FACIES[k].code}</span>`).join("");
   const body = cm.map((row, r) => {
@@ -473,6 +562,25 @@ function showView(name) {
 $$(".tab").forEach((t) => t.addEventListener("click", () => { showView(t.dataset.view); window.scrollTo({ top: 0 }); }));
 $$("[data-goto]").forEach((b) => b.addEventListener("click", () => { showView(b.dataset.goto); window.scrollTo({ top: 0 }); }));
 
+// Запись страницы загрузки находится перед результатом в истории вкладки.
+history.replaceState({ wellWorkspace: false }, "");
+
+function showWellPage(workspace) {
+  $("#landing").hidden = workspace;
+  $("#workspace").hidden = !workspace;
+  showView("analysis");
+  showTip(-1);
+  window.scrollTo({ top: 0, behavior: "instant" });
+}
+
+addEventListener("popstate", (event) => {
+  const workspace = Boolean(event.state?.wellWorkspace && state.wells.length);
+  showWellPage(workspace);
+  if (!workspace) $("#dropzone").focus({ preventScroll: true });
+});
+
+$("#back-to-upload").addEventListener("click", () => history.back());
+
 const fileInput = $("#file");
 const pickFile = () => fileInput.click();
 fileInput.addEventListener("change", () => { if (fileInput.files[0]) openFile(fileInput.files[0]); fileInput.value = ""; });
@@ -521,12 +629,35 @@ $("#interval-filter").addEventListener("click", (e) => {
   const chip = e.target.closest("[data-filter]");
   if (chip) { state.filter = chip.dataset.filter; renderIntervals(); }
 });
-$("#intervals").addEventListener("change", (e) => {
-  if (e.target.matches("select")) applyEdit(+e.target.closest("tr").dataset.from, +e.target.value);
+$("#interval-section").addEventListener("change", (e) => {
+  well().scopeIntervals = e.target.checked;
+  renderIntervals();
 });
+const intervalDialog = $("#interval-edit");
 $("#intervals").addEventListener("click", (e) => {
-  const row = e.target.closest("tr[data-from]");
-  if (row && !e.target.closest("select")) state.plot.focus(+row.dataset.from, +row.dataset.to);
+  const button = e.target.closest("button");
+  if (!button) return;
+  const { from, to } = button.closest("tr").dataset;
+  if (button.matches(".interval-depth")) {
+    state.plot.focus(+from, +to);
+    return;
+  }
+  const w = well(), interval = w.intervals.find(r => r.from === +from);
+  intervalDialog.dataset.from = from;
+  $("#interval-edit-info").textContent = `${button.closest("tr").querySelector(".interval-depth").textContent} м · Прогноз: ${faciesLabel(interval.value)}`;
+  const select = $("#interval-facies");
+  select.replaceChildren(...FACIES_IDS.map(k => new Option(faciesLabel(k), k)));
+  select.value = w.edits.get(+from) ?? interval.value;
+  intervalDialog.showModal();
+});
+intervalDialog.querySelector("form").addEventListener("submit", (event) => {
+  if (event.submitter?.value !== "save") return;
+  event.preventDefault();
+  intervalDialog.close();
+  const from = +intervalDialog.dataset.from;
+  applyEdit(from, +$("#interval-facies").value);
+  const target = $(`#intervals [data-from="${from}"] .interval-edit`) ?? $('#interval-filter [aria-pressed="true"]');
+  target.focus({ preventScroll: true });
 });
 $("#download-depth").addEventListener("click", downloadDepth);
 $("#download-intervals").addEventListener("click", downloadIntervals);

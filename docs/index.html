@@ -6,13 +6,14 @@
   <title>Литология по ГИС — фации скважины за секунды</title>
   <meta name="description" content="Загрузите каротаж скважины и получите планшет с прогнозом фаций, уверенностью модели и сомнительными интервалами. Данные обрабатываются в браузере.">
   <meta name="theme-color" content="#ffffff">
-  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="css/style.css?v=corporate3">
+  <link rel="icon" href="assets/contest-logos.svg#favicon" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css?v=logos1">
 </head>
 <body>
   <header class="nav">
-    <a class="brand" href="./" aria-label="Литология по ГИС — на главную">
-      <img src="assets/mark.svg" alt="" width="33" height="33">
+    <a class="brand" href="./" aria-label="Газпром Открытая наука и Зайти в АйТи — на главную">
+      <img class="gazprom-logo" src="assets/contest-logos.svg#gazprom" alt="" width="92" height="43">
+      <img class="contest-logo" src="assets/contest-logos.svg#contest" alt="" width="66" height="47">
       <span>Литология по ГИС</span>
     </a>
     <nav class="tabs" aria-label="Разделы">
@@ -125,6 +126,7 @@
       <div id="workspace" hidden>
         <div class="ws-head">
           <div>
+            <button class="btn ghost small" id="back-to-upload" type="button">← К загрузке файла</button>
             <div class="ws-source" id="source"></div>
             <div class="chips" id="wells" role="tablist" aria-label="Скважины"></div>
           </div>
@@ -140,6 +142,13 @@
 
         <div class="ws-grid">
           <div class="panel plot-panel">
+            <form id="section-form" class="section-controls">
+              <button class="btn ghost small" id="pick-section" type="button" aria-pressed="false">Выбрать на планшете</button>
+              <label>От, м <input id="section-from" type="number" step="any" required></label>
+              <label>До, м <input id="section-to" type="number" step="any" required></label>
+              <button class="btn primary small" type="submit">Добавить к разрезу</button>
+            </form>
+            <p class="section-status small" id="section-status" role="status"></p>
             <div class="toolbar">
               <label class="slider">
                 <span>Порог уверенности <output id="threshold-out">50%</output></span>
@@ -158,8 +167,9 @@
 
           <aside class="side">
             <div class="panel">
-              <h3>Состав разреза</h3>
-              <p class="muted small">Доля каждой фации в прогнозе</p>
+              <h3 id="section-summary" tabindex="-1">Состав разреза</h3>
+              <p class="muted small" id="composition-scope"></p>
+              <button class="btn ghost small" id="clear-section" type="button" hidden>Показать весь разрез</button>
               <ul class="composition" id="composition"></ul>
             </div>
           </aside>
@@ -169,29 +179,36 @@
           <div class="panel-head">
             <div>
               <h2>Интервалы</h2>
-              <p class="muted">Подряд идущие точки замера с одной фацией объединены в интервал. Красная метка слева — средняя уверенность модели по интервалу ниже порога. Нажмите на строку, чтобы найти интервал на планшете; не согласны с моделью — выберите фацию в столбце «Решение геолога».</p>
+              <p class="muted small">Нажмите на глубину, чтобы найти интервал на планшете.</p>
             </div>
             <div class="panel-actions">
               <button class="btn primary small" id="download-depth">Скачать результат</button>
               <button class="btn ghost small" id="download-intervals">Скачать интервалы</button>
             </div>
           </div>
-          <div class="chips" id="interval-filter"></div>
+          <div class="interval-controls">
+            <div class="chips" id="interval-filter" role="group" aria-label="Фильтр интервалов"></div>
+            <label class="check" id="interval-scope" hidden><input type="checkbox" id="interval-section"> Только выбранный участок</label>
+          </div>
           <div class="table-wrap">
             <table class="intervals">
-              <thead><tr><th id="th-top">Кровля</th><th id="th-bottom">Подошва</th><th>Мощность</th><th>Прогноз</th><th>Средняя уверенность</th><th>Решение геолога</th></tr></thead>
+              <thead><tr><th scope="col">Глубина, м</th><th scope="col">Фация</th><th scope="col" title="Средняя уверенность модели">Уверенность</th><th scope="col">Правка</th></tr></thead>
               <tbody id="intervals"></tbody>
             </table>
           </div>
         </section>
 
-        <section class="panel" id="compare-panel" hidden>
-          <div class="panel-head"><div>
-            <h2>Сравнение с керном</h2>
-            <p class="muted">Строки — фация по керну, столбцы — прогноз. В клетке — число точек замера; чем она ярче, тем больше доля от всех точек этой фации. Диагональ — совпадения.</p>
-          </div></div>
-          <div class="matrix" id="compare-matrix"></div>
-        </section>
+        <dialog id="interval-edit" aria-labelledby="interval-edit-title">
+          <form class="dialog" method="dialog">
+            <h3 id="interval-edit-title">Изменить фацию</h3>
+            <p class="muted small" id="interval-edit-info"></p>
+            <label class="field"><span>Решение геолога</span><select id="interval-facies"></select></label>
+            <div class="dialog-actions">
+              <button class="btn ghost small" value="cancel">Отмена</button>
+              <button class="btn primary small" value="save">Сохранить</button>
+            </div>
+          </form>
+        </dialog>
       </div>
     </section>
 
@@ -316,6 +333,6 @@
   <div class="loader" role="status"><i></i>Загружаю модель и данные…</div>
   <input type="file" id="file" accept=".csv,.txt,.xlsx,.xls,.las" hidden>
 
-  <script type="module" src="js/app.js?v=choice1"></script>
+  <script type="module" src="js/app.js?v=intervals1"></script>
 </body>
 </html>
