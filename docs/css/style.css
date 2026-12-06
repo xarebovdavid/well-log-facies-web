@@ -42,12 +42,9 @@ code { background: var(--surface-2); padding: .1em .3em; font-size: .88em; }
 .lead { max-width: 58ch; font-size: clamp(1rem,1.45vw,1.22rem); line-height: 1.52; }
 .nav { position: sticky; top: 0; z-index: 30; min-height: var(--nav-h); display: flex; justify-content: space-between; align-items: center; padding: 0 max(5vw,calc((100vw - 1290px)/2)); border-bottom: 1px solid var(--line-strong); background: var(--bg); }
 .brand { display: inline-flex; gap: .7rem; align-items: center; font: 700 1.14rem var(--font); text-decoration: none; color: var(--text); }
-.brand img { display: block; object-fit: contain; }
-@media (max-width: 760px) {
-  .brand { gap: 5px; }
-  .brand .gazprom-logo { width: clamp(60px, 18vw, 85px); height: auto; }
-  .brand .contest-logo { width: clamp(44px, 13vw, 58px); height: auto; }
-}
+.brand img { display: block; height: auto; }
+.gazprom-logo { width: 184px; }
+.contest-logo { width: 150px; }
 .tabs { display: flex; align-self: stretch; gap: clamp(12px,2.6vw,40px); }
 .tab { border: 0; padding: 0; background: transparent; font-weight: 550; color: var(--muted); position: relative; cursor: pointer; }
 .tab::after { content: ""; position: absolute; height: 3px; bottom: 0; left: 0; right: 0; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform .24s var(--ease); }
@@ -444,8 +441,12 @@ body.busy .loader { opacity: 1; transform: translate(-50%, 0); }
 .help-btn { white-space: nowrap; }
 @media (max-width:1150px) { .toolbar-hint { display: none; } }
 @media (max-width:760px) {
-  :root { --nav-h: 52px; }
-  .nav { gap: 10px; } .tabs { gap: 13px; }
+  :root { --nav-h: 76px; }
+  .nav { flex-direction: column; justify-content: center; gap: 0; }
+  .brand { gap: 8px; padding-block: 5px; }
+  .brand .gazprom-logo { width: clamp(126px, 41vw, 184px); }
+  .brand .contest-logo { width: clamp(108px, 34vw, 150px); }
+  .tabs { align-self: center; gap: 13px; min-height: 27px; }
   .tab { padding: 0 2px; }
   #landing { grid-template-columns: minmax(0,1fr); }
   .hero h1 { font-size: clamp(2.1rem,8.8vw,4.1rem); }
