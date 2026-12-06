@@ -513,7 +513,10 @@ body.busy .loader { opacity: 1; transform: translate(-50%, 0); }
   border-radius: var(--radius); color: var(--text); background: var(--bg);
 }
 #pick-section[aria-pressed="true"] { background: var(--surface-2); border-color: var(--accent); }
-.section-status { min-height: 1.6em; padding-inline: 12px; }
+.section-feedback { padding-inline: 12px; }
+.section-feedback > :not([hidden]):not(:empty) { margin-block: 6px; }
+#section-summary-dialog { width: min(520px, calc(100vw - 32px)); }
+#section-summary-list { margin-top: 0; }
 #clear-section { margin-top: 8px; }
 .section-band {
   position: absolute; inset-inline: 0; z-index: 1; pointer-events: none;
