@@ -82,9 +82,6 @@ code { background: var(--surface-2); padding: .1em .3em; font-size: .88em; }
 .plate figcaption span { color: #e1c9c5; }
 .plate figcaption strong { font: 700 clamp(1.4rem,2.7vw,2.6rem)/1.15 var(--font); letter-spacing: -.025em; }
 .plate > svg { display: block; width: 100%; height: auto; margin: 9px auto; }
-@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
-  .plate > svg { transform: translate3d(var(--dx,0px),var(--dy,0px),0); transition: transform .42s var(--ease); }
-}
 .plate-foot { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid #986674; padding-top: 10px; }
 .steps { grid-column: 1/-1; list-style: none; margin: 0; padding: 0; border-bottom: 1px solid var(--line); }
 .steps li { display: grid; grid-template-columns: 2.4rem minmax(180px,.7fr) minmax(0,1.8fr); align-items: baseline; gap: 16px; padding: 16px 0; border-top: 1px solid var(--line); }

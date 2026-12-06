@@ -702,20 +702,4 @@ function toast(message, type = "info") {
   setTimeout(() => { el.classList.add("out"); el.addEventListener("animationend", () => el.remove()); }, 6000);
 }
 
-// Небольшой сдвиг печатной иллюстрации относительно неподвижной рамки.
-const plate = $(".plate");
-const motion = matchMedia("(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)");
-function movePlate(event) {
-  if (!motion.matches) return;
-  const bounds = plate.getBoundingClientRect();
-  const x = (event.clientX - bounds.left) / bounds.width - 0.5;
-  const y = (event.clientY - bounds.top) / bounds.height - 0.5;
-  plate.style.setProperty("--dx", (x * 8).toFixed(2) + "px");
-  plate.style.setProperty("--dy", (y * 6).toFixed(2) + "px");
-}
-plate.addEventListener("pointermove", movePlate);
-plate.addEventListener("pointerleave", () => {
-  plate.style.removeProperty("--dx");
-  plate.style.removeProperty("--dy");
-});
 renderFormatView();
