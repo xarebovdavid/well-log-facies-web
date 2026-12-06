@@ -274,7 +274,6 @@ function renderSectionControls() {
   $("#section-from").value = w.depth[from];
   $("#section-to").value = w.depth[to];
   $("#pick-section").setAttribute("aria-pressed", String(state.pickingSection));
-  $("#open-section-summary").hidden = !w.section || state.pickingSection;
   $("#section-status").textContent = state.pickingSection
     ? (state.sectionStart === null ? "Укажите первую границу на планшете." : "Укажите вторую границу на планшете.")
     : "";
@@ -290,12 +289,6 @@ function applySection(indices) {
   renderComposition();
   renderIntervals();
 }
-
-$("#open-section-summary").addEventListener("click", () => {
-  $("#section-summary-scope").textContent = $("#composition-scope").textContent;
-  $("#section-summary-list").replaceChildren(...[...$("#composition").children].map(item => item.cloneNode(true)));
-  $("#section-summary-dialog").showModal();
-});
 
 function selectSectionDepth(index) {
   if (state.sectionStart === null) {

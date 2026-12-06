@@ -7,7 +7,7 @@
   <meta name="description" content="Загрузите каротаж скважины и получите планшет с прогнозом фаций, уверенностью модели и сомнительными интервалами. Данные обрабатываются в браузере.">
   <meta name="theme-color" content="#ffffff">
   <link rel="icon" href="assets/contest-logos.svg?v=2#favicon" type="image/svg+xml">
-  <link rel="stylesheet" href="css/style.css?v=section-summary1">
+  <link rel="stylesheet" href="css/style.css?v=depth-fields2">
 </head>
 <body>
   <header class="nav">
@@ -144,14 +144,13 @@
           <div class="panel plot-panel">
             <form id="section-form" class="section-controls">
               <button class="btn ghost small" id="pick-section" type="button" aria-pressed="false">Выбрать на планшете</button>
-              <label>От, м <input id="section-from" type="number" step="any" required></label>
-              <label>До, м <input id="section-to" type="number" step="any" required></label>
+              <div class="section-depths">
+                <label>От, м <input id="section-from" type="number" step="any" required></label>
+                <label>До, м <input id="section-to" type="number" step="any" required></label>
+              </div>
               <button class="btn primary small" type="submit">Добавить к разрезу</button>
             </form>
-            <div class="section-feedback">
-              <p class="small" id="section-status" role="status"></p>
-              <button class="btn ghost small" id="open-section-summary" type="button" aria-haspopup="dialog" hidden>Состав выбранного участка</button>
-            </div>
+            <p class="section-status small" id="section-status" role="status"></p>
             <div class="toolbar">
               <label class="slider">
                 <span>Порог уверенности <output id="threshold-out">50%</output></span>
@@ -201,15 +200,6 @@
             </table>
           </div>
         </section>
-
-        <dialog id="section-summary-dialog" aria-labelledby="section-summary-title">
-          <form class="dialog" method="dialog">
-            <h3 id="section-summary-title">Состав выбранного участка</h3>
-            <p class="muted small" id="section-summary-scope"></p>
-            <ul class="composition" id="section-summary-list"></ul>
-            <div class="dialog-actions"><button class="btn ghost small" autofocus>Закрыть</button></div>
-          </form>
-        </dialog>
 
         <dialog id="interval-edit" aria-labelledby="interval-edit-title">
           <form class="dialog" method="dialog">
@@ -346,6 +336,6 @@
   <div class="loader" role="status"><i></i>Загружаю модель и данные…</div>
   <input type="file" id="file" accept=".csv,.txt,.xlsx,.xls,.las" hidden>
 
-  <script type="module" src="js/app.js?v=section-summary1"></script>
+  <script type="module" src="js/app.js?v=section-summary2"></script>
 </body>
 </html>
