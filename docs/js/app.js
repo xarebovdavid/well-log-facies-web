@@ -271,8 +271,8 @@ function showSectionOnPlot() {
 function renderSectionControls() {
   const w = well();
   const [from, to] = w.section ?? [0, w.depth.length - 1];
-  $("#section-from").value = w.depth[from];
-  $("#section-to").value = w.depth[to];
+  $("#section-from").value = w.depth[from].toFixed(2);
+  $("#section-to").value = w.depth[to].toFixed(2);
   $("#pick-section").setAttribute("aria-pressed", String(state.pickingSection));
   $("#section-status").textContent = state.pickingSection
     ? (state.sectionStart === null ? "Укажите первую границу на планшете." : "Укажите вторую границу на планшете.")
@@ -309,8 +309,14 @@ $("#pick-section").addEventListener("click", () => {
 
 $("#section-form").addEventListener("submit", (event) => {
   event.preventDefault();
-  const { depth } = well();
-  const a = $("#section-from").valueAsNumber, b = $("#section-to").valueAsNumber;
+  const { depth, section } = well();
+  const [start, end] = section ?? [0, depth.length - 1];
+  // Подставленные границы показываются до сотых, но соответствуют точным глубинам замеров.
+  const readBound = (id, index) => {
+    const value = $(id).valueAsNumber;
+    return value === Number(depth[index].toFixed(2)) ? depth[index] : value;
+  };
+  const a = readBound("#section-from", start), b = readBound("#section-to", end);
   const lo = Math.min(a, b), hi = Math.max(a, b);
   const from = depth.findIndex(d => d >= lo);
   const to = depth.findLastIndex(d => d <= hi);
