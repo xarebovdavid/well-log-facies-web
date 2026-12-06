@@ -7,7 +7,7 @@
   <meta name="description" content="Загрузите каротаж скважины и получите планшет с прогнозом фаций, уверенностью модели и сомнительными интервалами. Данные обрабатываются в браузере.">
   <meta name="theme-color" content="#ffffff">
   <link rel="icon" href="assets/contest-logos.svg?v=2#favicon" type="image/svg+xml">
-  <link rel="stylesheet" href="css/style.css?v=static-plate1">
+  <link rel="stylesheet" href="css/style.css?v=interval-sidebar1">
 </head>
 <body>
   <header class="nav">
@@ -167,38 +167,36 @@
             <div class="plot" id="plot"></div>
           </div>
 
-          <aside class="side">
-            <div class="panel">
-              <h3 id="section-summary" tabindex="-1">Состав разреза</h3>
-              <p class="muted small" id="composition-scope"></p>
-              <button class="btn primary small" id="edit-section" type="button" hidden>Изменить фацию участка</button>
-              <button class="btn ghost small" id="clear-section" type="button" hidden>Показать весь разрез</button>
-              <ul class="composition" id="composition"></ul>
+          <section class="panel" id="intervals-panel">
+            <div class="panel-head">
+              <div>
+                <h2>Интервалы</h2>
+                <p class="muted small">Нажмите на глубину, чтобы найти интервал на планшете.</p>
+              </div>
+              <div class="panel-actions">
+                <button class="btn primary small" id="download-depth">Скачать результат</button>
+                <button class="btn ghost small" id="download-intervals">Скачать интервалы</button>
+              </div>
             </div>
-          </aside>
+            <div class="interval-controls">
+                <button class="btn primary small" id="edit-section" type="button" hidden>Изменить фацию участка</button>
+              <div class="chips" id="interval-filter" role="group" aria-label="Фильтр интервалов"></div>
+              <label class="check" id="interval-scope" hidden><input type="checkbox" id="interval-section"> Только выбранный участок</label>
+            </div>
+            <div class="table-wrap">
+              <table class="intervals">
+                <thead><tr><th scope="col">Глубина, м</th><th scope="col">Фация</th><th scope="col" title="Средняя уверенность модели">Уверенность</th><th scope="col">Правка</th></tr></thead>
+                <tbody id="intervals"></tbody>
+              </table>
+            </div>
+          </section>
         </div>
 
-        <section class="panel" id="intervals-panel">
-          <div class="panel-head">
-            <div>
-              <h2>Интервалы</h2>
-              <p class="muted small">Нажмите на глубину, чтобы найти интервал на планшете.</p>
-            </div>
-            <div class="panel-actions">
-              <button class="btn primary small" id="download-depth">Скачать результат</button>
-              <button class="btn ghost small" id="download-intervals">Скачать интервалы</button>
-            </div>
-          </div>
-          <div class="interval-controls">
-            <div class="chips" id="interval-filter" role="group" aria-label="Фильтр интервалов"></div>
-            <label class="check" id="interval-scope" hidden><input type="checkbox" id="interval-section"> Только выбранный участок</label>
-          </div>
-          <div class="table-wrap">
-            <table class="intervals">
-              <thead><tr><th scope="col">Глубина, м</th><th scope="col">Фация</th><th scope="col" title="Средняя уверенность модели">Уверенность</th><th scope="col">Правка</th></tr></thead>
-              <tbody id="intervals"></tbody>
-            </table>
-          </div>
+        <section class="panel" aria-labelledby="section-summary">
+          <h3 id="section-summary" tabindex="-1">Состав разреза</h3>
+          <p class="muted small" id="composition-scope"></p>
+          <button class="btn ghost small" id="clear-section" type="button" hidden>Показать весь разрез</button>
+          <ul class="composition" id="composition"></ul>
         </section>
 
         <dialog id="interval-edit" aria-labelledby="interval-edit-title">

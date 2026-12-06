@@ -157,9 +157,16 @@ code { background: var(--surface-2); padding: .1em .3em; font-size: .88em; }
 .metric.warn .metric-value { color: var(--warn); }
 .metric.good .metric-value { color: var(--good); }
 
-.ws-grid { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 20px; align-items: start; }
-.side { position: sticky; top: calc(var(--nav-h) + 4px); }
-.side .panel { padding: 20px; }
+.ws-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 32%); gap: 20px; align-items: start; }
+#intervals-panel th { white-space: normal; }
+@media (min-width: 1041px) and (min-height: 600px) {
+  #intervals-panel {
+    position: sticky; top: calc(var(--nav-h) + 4px);
+    display: flex; flex-direction: column;
+    max-height: calc(100dvh - var(--nav-h) - 8px);
+  }
+}
+.composition { grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
 
 /* ============ Планшет ============ */
 .plot-panel { padding: 0; }
@@ -388,8 +395,6 @@ body.busy .loader { opacity: 1; transform: translate(-50%, 0); }
 /* ============ Узкие экраны ============ */
 @media (max-width: 1040px) {
   .ws-grid, .two-col { grid-template-columns: 1fr; }
-  .side { position: static; }
-  .composition { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 }
 @media (max-width: 760px) {
   main { padding: 0 16px 48px; }
