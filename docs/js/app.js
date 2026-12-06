@@ -92,16 +92,33 @@ modelDialog.addEventListener("close", async () => {
 });
 
 // ---------- загрузка данных ----------
+const confirmFile = $("#confirm-file");
+let pendingFile = null;
+
 async function openFile(file) {
   if (busy) return;
   try {
     setBusy(true);
     const table = await readFile(file);
-    await startWith(table, file.name);
+    pendingFile = { table, name: file.name };
+    $("#confirm-file-name").textContent = file.name;
+    confirmFile.showModal();
   } catch (e) {
     toast(`Не удалось прочитать «${file.name}»: ${e.message}`, "error");
   } finally { setBusy(false); }
 }
+
+confirmFile.querySelector("form").addEventListener("submit", async (event) => {
+  if (event.submitter?.value !== "build" || busy || !pendingFile) return;
+  event.preventDefault();
+  const { table, name } = pendingFile;
+  confirmFile.close();
+  setBusy(true);
+  try { await startWith(table, name); } finally { setBusy(false); }
+});
+confirmFile.addEventListener("close", () => {
+  if (!confirmFile.open) pendingFile = null;
+});
 
 async function openExample() {
   if (busy) return;
@@ -542,6 +559,7 @@ function openMapping(source) {
   $("#mapping-log").checked = source.logRes;
   $("#mapping-unit").value = source.unit;
   updateMappingStatus();
+  dialog.returnValue = "";
   dialog.showModal();
 }
 const readMapping = () => Object.fromEntries($$("#mapping-fields select").map((s) => [s.dataset.field, s.value]));
