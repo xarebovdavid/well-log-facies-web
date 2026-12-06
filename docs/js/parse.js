@@ -8,7 +8,7 @@ export const FIELDS = ["Well Name", "Depth", ...FEATURES, "Facies", "Formation"]
 // Как столбцы могут называться в файлах пользователей.
 const ALIASES = {
   "Well Name": ["well name", "well", "wellname", "well_name", "скважина", "скв"],
-  Depth: ["depth", "depth_m", "dept", "md", "глубина", "глуб"],
+  Depth: ["depth", "depth_m", "depth_ft", "dept", "md", "глубина", "глуб"],
   GR: ["gr", "гк", "gk", "gamma"],
   ILD_log10: ["ild_log10", "ild_log", "lld_log10", "log_ild"],
   DeltaPHI: ["deltaphi", "delta_phi", "dphi"],
@@ -155,13 +155,17 @@ export function buildDataset(table, mapping, { logRes, fallbackWell, unit = "м"
   };
   const notes = [];
 
-  let records = table.rows.map((r) => ({
-    well: at["Well Name"] >= 0 ? String(r[at["Well Name"]]).trim() : (table.wellName || fallbackWell),
-    depth: num(r[at.Depth]) * metresPerUnit,
-    formation: at.Formation >= 0 ? String(r[at.Formation]).trim() : "",
-    facies: at.Facies >= 0 ? num(r[at.Facies]) : NaN,
-    x: FEATURES.map((f) => (at[f] >= 0 ? num(r[at[f]]) : NaN)),
-  }));
+  let records = table.rows.map((r) => {
+    const depth = num(r[at.Depth]);
+    return {
+      well: (at["Well Name"] >= 0 ? String(r[at["Well Name"]] ?? "").trim() : "") || table.wellName || fallbackWell,
+      depth: depth * metresPerUnit,
+      depthFeet: depth / (unit === "фут" ? 1 : 0.3048),
+      formation: at.Formation >= 0 ? String(r[at.Formation] ?? "").trim() : "",
+      facies: at.Facies >= 0 ? num(r[at.Facies]) : NaN,
+      x: FEATURES.map((f) => (at[f] >= 0 ? num(r[at[f]]) : NaN)),
+    };
+  });
 
   const ILD = FEATURES.indexOf("ILD_log10"), RELPOS = FEATURES.indexOf("RELPOS");
   if (logRes) for (const r of records) r.x[ILD] = r.x[ILD] > 0 ? Math.log10(r.x[ILD]) : NaN;
@@ -182,9 +186,12 @@ export function buildDataset(table, mapping, { logRes, fallbackWell, unit = "м"
   }
 
   const total = records.length;
-  records = records.filter((r) => isFinite(r.depth) && r.x.every(isFinite));
-  if (records.length < total) notes.push(`Пропущено строк с пустыми или нечисловыми значениями: ${total - records.length}.`);
-  if (!records.length) throw new Error("Не осталось ни одной строки с полными данными. Проверьте соответствие столбцов.");
+  records = records.filter((r) => Number.isFinite(r.depth));
+  if (records.length < total) notes.push(`Пропущено строк без корректной глубины: ${total - records.length}.`);
+  if (!records.length) throw new Error("Нет строк, пригодных для расчёта. Проверьте глубину и столбцы ГИС.");
+  if (records.some((r) => !r.x.every(isFinite))) {
+    notes.push("Пропуски в каротаже заполнены для расчета медианами обучающей выборки.");
+  }
 
   let hasTruth = at.Facies >= 0;
   if (hasTruth && !records.every((r) => Number.isInteger(r.facies) && r.facies >= 1 && r.facies <= 9)) {
@@ -195,12 +202,14 @@ export function buildDataset(table, mapping, { logRes, fallbackWell, unit = "м"
   const byWell = new Map();
   for (const r of records) (byWell.get(r.well) ?? byWell.set(r.well, []).get(r.well)).push(r);
   const wells = [...byWell].sort(([a], [b]) => a.localeCompare(b, "ru")).map(([name, rs]) => {
-    rs.sort((a, b) => a.depth - b.depth);
+    rs.sort((a, b) => a.depthFeet - b.depthFeet);
     const diffs = rs.slice(1).map((r, i) => r.depth - rs[i].depth).filter((d) => d > 0).sort((a, b) => a - b);
     return {
       name,
       depth: Float64Array.from(rs, (r) => r.depth),
+      depthFeet: Float64Array.from(rs, (r) => r.depthFeet),
       x: rs.map((r) => r.x),
+      formation: rs.map((r) => r.formation),
       truth: hasTruth ? Int8Array.from(rs, (r) => r.facies) : null,
       step: diffs.length ? diffs[diffs.length >> 1] : 0.5 * metresPerUnit,
     };
@@ -213,6 +222,7 @@ export function toCSV(header, rows, format) {
   const d = format?.delimiter ?? ",";
   const cell = (v) => {
     if (typeof v === "number") {
+      if (!Number.isFinite(v)) return "";
       const s = String(Math.round(v * 1e6) / 1e6);
       return format?.decimalComma ? s.replace(".", ",") : s;
     }

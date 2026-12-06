@@ -51,6 +51,7 @@ export function createPlot(root, well, { threshold, pxPerMeter, animate, onHover
     if (t.range) [lo, hi] = t.range;
     else {
       for (const g of get) for (let i = 0; i < n; i++) { const v = g(i); if (v < lo) lo = v; if (v > hi) hi = v; }
+      if (!Number.isFinite(lo)) [lo, hi] = [0, 1];
       const pad = (hi - lo || 1) * 0.04;
       lo -= pad; hi += pad;
     }
@@ -69,14 +70,20 @@ export function createPlot(root, well, { threshold, pxPerMeter, animate, onHover
     let line = "", area = "", segStart = -1;
     const closeArea = (i) => { area += `L0,${y(depth[i]).toFixed(1)}L0,${y(depth[segStart]).toFixed(1)}Z`; };
     for (let i = 0; i < n; i++) {
-      const p = `${t.px(t.get[k](i)).toFixed(2)},${y(depth[i]).toFixed(1)}`;
-      if (i === 0 || depth[i] - depth[i - 1] > step * 1.5) {
+      const value = t.get[k](i);
+      if (!Number.isFinite(value)) {
+        if (segStart >= 0) closeArea(i - 1);
+        segStart = -1;
+        continue;
+      }
+      const p = `${t.px(value).toFixed(2)},${y(depth[i]).toFixed(1)}`;
+      if (segStart < 0 || depth[i] - depth[i - 1] > step * 1.5) {
         if (segStart >= 0) closeArea(i - 1);
         segStart = i;
         line += "M" + p; area += "M" + p;
       } else { line += "L" + p; area += "L" + p; }
     }
-    closeArea(n - 1);
+    if (segStart >= 0) closeArea(n - 1);
     return (s.dashed ? "" : `<path class="area" d="${area}" style="fill:${s.color}"/>`) +
       `<path class="curve${s.dashed ? " dashed" : ""}" d="${line}" style="stroke:${s.color}"/>`;
   }).join("");
@@ -145,7 +152,10 @@ export function createPlot(root, well, { threshold, pxPerMeter, animate, onHover
       body.classList.add("hover");
       cursor.style.transform = `translateY(${py}px)`;
       trackEls.forEach((el, k) => el.querySelectorAll(".dot").forEach((dot, s) => {
-        dot.style.left = tracks[k].px(tracks[k].get[s](i)) + "%";
+        const value = tracks[k].get[s](i);
+        if (!Number.isFinite(value)) { dot.style.visibility = "hidden"; return; }
+        dot.style.visibility = "";
+        dot.style.left = tracks[k].px(value) + "%";
         dot.style.top = py + "px";
       }));
       if (i !== last || e.type === "pointermove") onHover?.(i, e);
@@ -197,17 +207,18 @@ export function createPlot(root, well, { threshold, pxPerMeter, animate, onHover
 
 /** Содержимое всплывающей подсказки для глубины i. */
 export function tooltipHTML(well, i, threshold) {
-  const { depth, x, conf, pred, truth, proba, k, unit } = well;
+  const { depth, x, conf, pred, truth, proba, k, unit, second, secondConf } = well;
   const f = pred[i];
   const bars = FACIES_IDS.map((id, c) => {
     const p = proba[i * k + c];
     return `<i title="${FACIES[id].code}" style="height:${Math.max(p * 100, 2).toFixed(0)}%;background:${FACIES[id].color};opacity:${id === f ? 1 : 0.55}"></i>`;
   }).join("");
-  const val = (name, digits = 2) => fmt(x[i][col(name)], digits);
+  const val = (name, digits = 2) => Number.isFinite(x[i][col(name)]) ? fmt(x[i][col(name)], digits) : "—";
   return `
     <div class="tip-depth">${fmt(depth[i], 2)} ${unit}</div>
     <div class="tip-facies"><i style="background:${FACIES[f].color}"></i><b>${FACIES[f].code}</b> ${FACIES[f].name}</div>
     <div class="tip-conf ${conf[i] < threshold ? "low" : ""}">уверенность модели ${Math.round(conf[i] * 100)}%${conf[i] < threshold ? " · сомнительно" : ""}</div>
+    ${second ? `<div class="tip-conf">Вторая фация: ${FACIES[second[i]].name} · ${Math.round(secondConf[i] * 100)}%</div>` : ""}
     <div class="tip-bars">${bars}</div>
     ${truth ? `<div class="tip-core ${truth[i] === f ? "ok" : "miss"}">керн: <b>${FACIES[truth[i]].code}</b> ${truth[i] === f ? "— совпало" : "— расхождение"}</div>` : ""}
     <dl class="tip-values">

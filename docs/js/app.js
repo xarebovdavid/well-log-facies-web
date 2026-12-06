@@ -1,8 +1,8 @@
 // Главный сценарий сайта: загрузка файла → расчет → планшет, интервалы, сравнение с керном.
 import { FACIES, FACIES_IDS, FEATURES, FIELD_HELP, faciesLabel, isNear } from "./facies.js?v=4";
-import { predict, prepareModel } from "./model.js?v=4";
-import { FIELDS, REQUIRED, buildDataset, guessMapping, missingFields, parseCSV, readFile, toCSV } from "./parse.js?v=5";
-import { createPlot, tooltipHTML } from "./plot.js?v=text1";
+import { predict, prepareModel } from "./model.js?v=context1";
+import { FIELDS, REQUIRED, buildDataset, guessMapping, missingFields, parseCSV, readFile, toCSV } from "./parse.js?v=context1";
+import { createPlot, tooltipHTML } from "./plot.js?v=context1";
 
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
@@ -25,7 +25,7 @@ const state = {
 };
 
 // Версия в адресе: после обновления модели браузер не возьмет старые файлы из кэша.
-const VERSION = "?v=cross1";
+const VERSION = "?v=context1";
 // В некоторых сетях github.io отвечает очень медленно. Если основной адрес не успел
 // за пару секунд, тот же файл параллельно запрашивается с запасного — берем первый ответ.
 const MIRROR = "https://raw.githubusercontent.com/xarebovdavid/well-log-facies-web/main/docs/";
@@ -44,13 +44,10 @@ function fetchText(path) {
     .then(({ text, control }) => { attempts.forEach((c) => c !== control && c.abort()); return text; });
 }
 
-const variants = {
-  base: { name: "CatBoost", dir: "model" },
-  weighted: { name: "CatBoost с весами", dir: "model/weighted" },
-};
+const MODEL_NAME = "CatBoost с глубинным окном";
 const cache = new Map();
-function modelAsset(id, file) {
-  const path = variants[id].dir + "/" + file + ".json";
+function modelAsset(file) {
+  const path = "model/context/" + file + ".json";
   if (!cache.has(path)) {
     cache.set(path, fetchText(path).then(JSON.parse)
       .then(data => file === "model" ? prepareModel(data) : data)
@@ -59,37 +56,9 @@ function modelAsset(id, file) {
   return cache.get(path);
 }
 
-let selected = "base";
 let busy = false;
-for (const place of ["home", "work"]) {
-  const target = $("#choice-" + place);
-  target.append($("#choice-table").content.cloneNode(true));
-  for (const radio of target.querySelectorAll("input")) radio.name = "model-" + place;
-}
-async function showModelInfo(id) {
-  try {
-    const info = await modelAsset(id, "info");
-    if (selected === id) renderModelView(info);
-  } catch { if (selected === id) toast("Не удалось загрузить описание модели.", "error"); }
-}
-showModelInfo(selected);
-$("#choice-home").addEventListener("change", e => {
-  selected = e.target.value;
-  showModelInfo(selected);
-});
-const modelDialog = $("#model-dialog");
-$("#change-model").addEventListener("click", () => {
-  $("#choice-work input[value=" + selected + "]").checked = true;
-  $("#edit-warning").hidden = !state.wells.some(w => w.final);
-  modelDialog.returnValue = "";
-  modelDialog.showModal();
-});
-modelDialog.addEventListener("close", async () => {
-  const id = $("#choice-work :checked").value;
-  if (modelDialog.returnValue !== "apply" || selected === id || busy) return;
-  setBusy(true);
-  try { await compute(state.source, id); } finally { setBusy(false); }
-});
+modelAsset("info").then(renderModelView)
+  .catch(() => toast("Не удалось загрузить описание модели.", "error"));
 
 // ---------- загрузка данных ----------
 const confirmFile = $("#confirm-file");
@@ -100,6 +69,11 @@ async function openFile(file) {
   try {
     setBusy(true);
     const table = await readFile(file);
+    const depthColumn = guessMapping(table.columns).mapping.Depth.toLowerCase();
+    if (!table.depthUnit && depthColumn === "depth_ft") table.depthUnit = "фут";
+    if (!table.depthUnit && depthColumn === "depth_m") table.depthUnit = "м";
+    $("#confirm-depth-unit-label").hidden = Boolean(table.depthUnit);
+    $("#confirm-depth-unit").value = table.depthUnit ?? "м";
     pendingFile = { table, name: file.name };
     $("#confirm-file-name").textContent = file.name;
     confirmFile.showModal();
@@ -112,6 +86,7 @@ confirmFile.querySelector("form").addEventListener("submit", async (event) => {
   if (event.submitter?.value !== "build" || busy || !pendingFile) return;
   event.preventDefault();
   const { table, name } = pendingFile;
+  table.depthUnit ??= $("#confirm-depth-unit").value;
   confirmFile.close();
   setBusy(true);
   try { await startWith(table, name); } finally { setBusy(false); }
@@ -137,14 +112,14 @@ function startWith(table, fileName) {
   else return compute(source); // ждем расчет, чтобы индикатор загрузки не погас раньше времени
 }
 
-async function compute(source, id = selected) {
+async function compute(source) {
   try {
-    const [model, info] = await Promise.all([modelAsset(id, "model"), modelAsset(id, "info")]);
+    const model = await modelAsset("model");
     const activeWell = source === state.source ? well()?.name : null;
     const fallbackWell = source.fileName.replace(/\.[^.]+$/, "") || "Скважина";
     const data = buildDataset(source.table, source.mapping, { logRes: source.logRes, fallbackWell, unit: source.unit });
     state.wells = data.wells.map((w) => {
-      const result = predict(model, w.x);
+      const result = predict(model, w);
       const well = { ...w, ...result, final: null, unit: "м" };
       well.intervals = buildIntervals(well);
       return well;
@@ -152,10 +127,7 @@ async function compute(source, id = selected) {
     Object.assign(state, { source, current: 0, filter: "all", zoom: 1 });
 
     state.current = Math.max(0, state.wells.findIndex(w => w.name === activeWell));
-    selected = id;
-    $("#choice-home input[value=" + id + "]").checked = true;
-    renderModelView(info);
-    $("#source").textContent = source.fileName + " · " + variants[id].name;
+    $("#source").textContent = source.fileName + " · " + MODEL_NAME;
     $("#notes").innerHTML = data.notes.map((n) => `<p class="note">${esc(n)}</p>`).join("");
     if (!history.state?.wellWorkspace) history.pushState({ wellWorkspace: true }, "");
     showWellPage(true);
@@ -445,10 +417,10 @@ function download(name, text) {
 
 function downloadDepth() {
   const w = well(), k = w.k, final = w.final ?? w.pred;
-  const header = ["Well Name", "Depth_m", ...FEATURES, ...(w.truth ? ["Facies"] : []), "Predicted_Facies", "Confidence",
+  const header = ["Well Name", "Depth_m", ...FEATURES, ...(w.truth ? ["Facies"] : []), "Predicted_Facies", "Confidence", "Second_Facies", "Second_Probability",
     ...FACIES_IDS.map((id) => `P_${id}`), "Geologist_Facies", "Doubtful", "Model"];
-  const rows = Array.from(w.depth, (d, i) => [w.name, d, ...w.x[i], ...(w.truth ? [w.truth[i]] : []), w.pred[i], w.conf[i],
-    ...Array.from(w.proba.subarray(i * k, i * k + k)), final[i], w.conf[i] < state.threshold ? 1 : 0, variants[selected].name]);
+  const rows = Array.from(w.depth, (d, i) => [w.name, d, ...w.x[i], ...(w.truth ? [w.truth[i]] : []), w.pred[i], w.conf[i], w.second[i], w.secondConf[i],
+    ...Array.from(w.proba.subarray(i * k, i * k + k)), final[i], w.conf[i] < state.threshold ? 1 : 0, MODEL_NAME]);
   download(`${w.name}_фации.csv`, toCSV(header, rows, state.source.table.format));
 }
 
@@ -457,7 +429,7 @@ function downloadIntervals() {
   const header = [`Кровля, ${w.unit}`, `Подошва, ${w.unit}`, `Мощность, ${w.unit}`, "Прогноз", "Уверенность", "Сомнительно", "Решение геолога", "Модель"];
   const rows = w.intervals.map((r) => {
     const top = w.depth[r.from], bottom = w.depth[r.to] + w.step;
-    return [top, bottom, bottom - top, faciesLabel(r.value), r.conf, r.conf < state.threshold ? "да" : "нет", faciesLabel(r.final), variants[selected].name];
+    return [top, bottom, bottom - top, faciesLabel(r.value), r.conf, r.conf < state.threshold ? "да" : "нет", faciesLabel(r.final), MODEL_NAME];
   });
   download(`${w.name}_интервалы.csv`, toCSV(header, rows, state.source.table.format));
 }
@@ -476,16 +448,15 @@ function renderMatrix(el, cm) {
 
 // ---------- раздел «О модели» ----------
 function renderModelView(info) {
-  const h = info.holdout;
-  $("#model-lead").textContent = `Выбрана модель ${variants[selected].name}. В обучающей выборке ${info.train_wells.length} скважин (${points(info.training_rows)}). Ниже — результаты на отдельной скважине CROSS H CATTLE: 501 замер, восемь фаций по керну.`;
+  const metrics = info.metrics;
+  $("#model-lead").textContent = `${MODEL_NAME}. Обучающая выборка: ${info.training_wells} скважин (${points(info.training_rows)}). Метрики ниже рассчитаны по проверкам, где скважины по очереди целиком исключались из обучения.`;
   const cards = [
-    { key: "acc", label: "Точное совпадение с керном", text: pct(h.accuracy) },
-    { key: "adj", label: "С точностью до соседней фации", text: pct(h.accuracy_adjacent), tone: "good", sub: "соседние фации геологически близки" },
-    { key: "f1", label: "Macro F1", text: h.macro_f1.toFixed(2).replace(".", ","), sub: "среднее по восьми фациям контрольной скважины" },
+    { key: "acc", label: "Точное совпадение с керном", text: pct(metrics.accuracy) },
+    { key: "top2", label: "Фация по керну среди двух прогнозов", text: pct(metrics.top2_accuracy) },
+    { key: "f1", label: "Macro F1", text: num(metrics.macro_f1, 3), sub: "среднее по девяти фациям" },
   ];
   $("#model-metrics").innerHTML = cards.map(metricCard).join("");
-  renderMatrix($("#model-matrix"), h.confusion_matrix);
-  if (h.confidence_bins) renderCalibration(h.confidence_bins);
+  renderMatrix($("#model-matrix"), info.confusion_matrix);
 
   const importance = Object.entries(info.feature_importance).sort((a, b) => b[1] - a[1]);
   const top = importance[0][1];
@@ -494,31 +465,10 @@ function renderModelView(info) {
       <span class="bar-value">${num(v, 1)}</span><span class="bar"><i style="--w:${(v / top) * 100}%"></i></span></li>`).join("");
 
   $("#model-recall").innerHTML = FACIES_IDS.map((k, i) => {
-    const v = h.recall[k];
+    const v = info.recall[k];
     return `<li style="--i:${i}"><span class="bar-label"><i style="background:${FACIES[k].color}"></i><b>${FACIES[k].code}</b> ${FACIES[k].name}</span>
       <span class="bar-value">${v == null ? "нет замеров" : pct(v)}</span><span class="bar"><i style="--w:${(v ?? 0) * 100}%;background:${FACIES[k].color}"></i></span></li>`;
   }).join("");
-}
-
-/** Как уверенность модели связана с точностью — по проверочным скважинам. */
-function renderCalibration(bins) {
-  const sum = (list, key) => list.reduce((a, b) => a + b[key], 0);
-  const share = (list, key) => sum(list, key) / sum(list, "n");
-  const below = bins.filter((b) => b.to <= 0.5), above = bins.filter((b) => b.from >= 0.5), top = bins[bins.length - 1];
-
-  $("#calibration-lead").textContent = `Уверенность плохо предсказывает точное совпадение с керном, но хорошо отделяет грубые ошибки. При уверенности ниже 50% прогноз попадает в ту же или соседнюю фацию в ${pct(share(below, "near"))} точек замера, при уверенности от 50% — в ${pct(share(above, "near"))}.`;
-  $("#calibration").innerHTML = `
-    <span class="cal-head">Уверенность модели</span><span class="cal-head">Точек замера</span>
-    <span class="cal-head">Точное совпадение с керном</span><span class="cal-head">С точностью до соседней фации</span>` +
-    bins.map((b, i) => {
-      const label = b.from === 0 ? `ниже ${pct(b.to)}` : b.to === 1 ? `от ${pct(b.from)}` : `${Math.round(b.from * 100)}–${pct(b.to)}`;
-      const bar = (v, cls) => `<span class="cal-bar ${cls}"><span class="bar"><i style="--w:${v * 100}%;--i:${i}"></i></span><b>${pct(v)}</b></span>`;
-      return `<span class="cal-label${b.to <= 0.5 ? " low" : ""}">${label}</span><span class="mono">${b.n}</span>${bar(b.exact / b.n, "exact")}${bar(b.near / b.n, "near")}`;
-    }).join("");
-
-  // те же цифры — в справке «Как читать планшет»
-  $("#guide-threshold").textContent = `На CROSS H CATTLE при уверенности ниже 50% прогноз попадал в ту же или соседнюю фацию в ${pct(share(below, "near"))} точек замера, а при уверенности от 50% — в ${pct(share(above, "near"))}.`;
-  $("#guide-caveat").textContent = `На CROSS H CATTLE даже при уверенности от ${pct(top.from)} точное совпадение с керном было только в ${pct(top.exact / top.n)} точек (с точностью до соседней фации — в ${pct(top.near / top.n)}).`;
 }
 
 function renderFormatView() {
@@ -532,7 +482,7 @@ function renderFormatView() {
     { title: "По желанию", note: "Расчет работает и без них.", fields: [
       ["Well Name", "Нужен, если в файле несколько скважин."],
       ["Facies", "Если есть, сайт сравнит прогноз с керном."],
-      ["Formation", "Нужен только чтобы посчитать RELPOS."],
+      ["Formation", "Задает границы глубинного окна. По нему также можно посчитать RELPOS."],
     ] },
   ];
   $("#format-fields").innerHTML = groups.map((g) => `

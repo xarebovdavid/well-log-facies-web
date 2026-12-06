@@ -10,7 +10,8 @@
 
 [Отчёт для защиты с графиками и сравнением моделей](research/README.md)
 
-На контрольной скважине CROSS H CATTLE CNN1D получила Macro F1 0,390 по восьми представленным фациям. Recruit F9 исключена из оценки переноса. Простая MLP распознала 58 из 158 точек песчаника, CNN1D распознала 35. Перед загрузкой файла можно сравнить базовый CatBoost и CatBoost с весами SqrtBalanced, затем выбрать вариант для расчёта. Выбор доступен и на открытом планшете. Взвешенная модель воспроизводится командой `python export_web_model.py --weighted`. [Сравнение пяти моделей, распределения ГК и ноутбуки](https://xarebovdavid.github.io/well-log-facies-web/research/)
+Сайт рассчитывает прогноз моделью CatBoost с глубинным окном из `facies_project`.
+Два наиболее вероятных класса и их оценки доступны на планшете и в выгрузке по глубине.
 
 ## Возможности
 
@@ -28,25 +29,14 @@
 
 ## Как это устроено
 
-```
-train_model.py         обучение CatBoost, метрики на CROSS H CATTLE
-       ↓
-export_web_model.py    выгрузка деревьев в JSON + сверка расчёта с CatBoost
-       ↓
-docs/                  сайт: HTML, CSS, JavaScript без сборки и фреймворков
-```
+Сайт использует готовую модель `facies_project/artifacts/facies.joblib`. Для GitHub Pages
+скрипт `export_context_model.py` переносит деревья CatBoost и обученные медианы в JSON.
+Браузер собирает окно из пяти отсчетов по глубине, учитывая разрывы, повторяющиеся глубины
+и границы пласта. Пропущенные значения кривых заполняются медианами обучающей выборки.
 
-Модель — CatBoost (500 деревьев глубины 4) на признаках `GR, ILD_log10, DeltaPHI, PHIND, PE, RELPOS, NM_M`.
-Разбиение на обучение и проверку — **по скважинам**, чтобы оценка была честной для новой скважины.
-
-Расчёт в браузере (`docs/js/model.js`) повторяет алгоритм CatBoost и сверен с исходной моделью
-на всех 3232 точках замера датасета: прогнозы совпадают полностью, максимальное расхождение вероятностей — менее 0,000007.
-
-| Метрика на CROSS H CATTLE | Значение |
-|---|---|
-| Точное совпадение с керном | 40% |
-| Совпадение с точностью до соседней фации | 87% |
-| Macro F1 по восьми представленным фациям | 0,350 |
+Метрики модели взяты из `facies_project/results/final_model_report/`. Скважины исключались
+из обучения по очереди. Точное совпадение с керном составило 51,36%, попадание в две
+первые фации — 82,77%, Macro F1 по девяти фациям — 0,446.
 
 ## Стек
 
@@ -61,13 +51,10 @@ docs/                  сайт: HTML, CSS, JavaScript без сборки и ф
 python3 -m http.server 8000 --directory docs     # http://localhost:8000
 ```
 
-Переобучение и выгрузка модели:
+Повторный экспорт готовой модели в окружении с зависимостями `facies_project`:
 
 ```bash
-python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
-.venv/bin/python train_model.py
-.venv/bin/python export_web_model.py
+python export_context_model.py /путь/к/facies_project
 ```
 
 ## Структура
@@ -79,7 +66,8 @@ python3 -m venv .venv
 | `docs/js/plot.js` | планшет скважины |
 | `docs/js/parse.js` | чтение CSV / Excel / LAS, распознавание столбцов |
 | `docs/js/model.js` | расчёт модели в браузере |
-| `train_model.py`, `export_web_model.py` | обучение и выгрузка модели |
+| `export_context_model.py` | экспорт текущей модели и метрик для GitHub Pages |
+| `train_model.py`, `export_web_model.py` | обучение и экспорт предыдущих вариантов |
 | `app.py` | первая версия сайта на Streamlit ([демо](https://well-log-facies.streamlit.app)) |
 | `data/`, `models/` | датасет и обученная модель |
 
