@@ -2,7 +2,7 @@
 import { FACIES, FACIES_IDS, FEATURES, FIELD_HELP, faciesLabel, isNear } from "./facies.js?v=4";
 import { predict, prepareModel } from "./model.js?v=4";
 import { FIELDS, REQUIRED, buildDataset, guessMapping, missingFields, parseCSV, readFile, toCSV } from "./parse.js?v=5";
-import { createPlot, runs, tooltipHTML } from "./plot.js?v=section1";
+import { createPlot, tooltipHTML } from "./plot.js?v=section1";
 
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
@@ -80,7 +80,7 @@ $("#choice-home").addEventListener("change", e => {
 const modelDialog = $("#model-dialog");
 $("#change-model").addEventListener("click", () => {
   $("#choice-work input[value=" + selected + "]").checked = true;
-  $("#edit-warning").hidden = !state.wells.some(w => w.edits.size);
+  $("#edit-warning").hidden = !state.wells.some(w => w.final);
   modelDialog.returnValue = "";
   modelDialog.showModal();
 });
@@ -128,12 +128,9 @@ async function compute(source, id = selected) {
     const data = buildDataset(source.table, source.mapping, { logRes: source.logRes, fallbackWell, unit: source.unit });
     state.wells = data.wells.map((w) => {
       const result = predict(model, w.x);
-      const intervals = runs(result.pred, w.depth, w.step).map((r) => {
-        let sum = 0;
-        for (let i = r.from; i <= r.to; i++) sum += result.conf[i];
-        return { ...r, conf: sum / (r.to - r.from + 1) };
-      });
-      return { ...w, ...result, intervals, edits: new Map(), final: null, unit: "м" };
+      const well = { ...w, ...result, final: null, unit: "м" };
+      well.intervals = buildIntervals(well);
+      return well;
     });
     Object.assign(state, { source, current: 0, filter: "all", zoom: 1 });
 
@@ -255,6 +252,7 @@ function renderComposition() {
   const scope = w.section ? `${num(w.depth[from], 6)}–${num(w.depth[to], 6)} м · ${points(total)}` : "Вся скважина";
   $("#composition-scope").textContent = `${scope}. Доли фаций ${w.final ? "с учётом правок" : "по прогнозу"}`;
   $("#clear-section").hidden = !w.section;
+  $("#edit-section").hidden = !w.section;
   const max = Math.max(...Object.values(counts));
   $("#composition").innerHTML = FACIES_IDS.map((k) => `
     <li class="${counts[k] ? "" : "absent"}" title="${esc(faciesLabel(k))}">
@@ -336,15 +334,35 @@ $("#clear-section").addEventListener("click", () => {
 });
 
 // ---------- интервалы ----------
+function buildIntervals(w, from = 0, to = w.depth.length - 1) {
+  const { depth, pred, conf, step } = w;
+  const final = w.final ?? pred;
+  const intervals = [];
+  let start = from, sum = 0;
+  for (let i = from; i <= to; i++) {
+    sum += conf[i];
+    if (i === to || pred[i] !== pred[i + 1] || final[i] !== final[i + 1] || depth[i + 1] - depth[i] > step * 1.5) {
+      intervals.push({ from: start, to: i, value: pred[i], final: final[i], conf: sum / (i - start + 1) });
+      start = i + 1;
+      sum = 0;
+    }
+  }
+  return intervals;
+}
+
+function editBounds(w, from, to) {
+  return w.section ? [Math.max(from, w.section[0]), Math.min(to, w.section[1])] : [from, to];
+}
+
 function renderIntervals() {
   const w = well();
   const isDoubt = (r) => r.conf < state.threshold;
-  const isChanged = (r) => w.edits.has(r.from);
+  const isChanged = (r) => r.final !== r.value;
   const scoped = Boolean(w.section && w.scopeIntervals);
   $("#interval-scope").hidden = !w.section;
   $("#interval-section").checked = scoped;
   const intervals = scoped
-    ? w.intervals.filter(r => r.from <= w.section[1] && r.to >= w.section[0])
+    ? buildIntervals(w, ...w.section)
     : w.intervals;
   const filters = [
     ["all", "Все", intervals],
@@ -370,7 +388,8 @@ function renderIntervals() {
   $("#intervals").innerHTML = rows.map(r => {
     const top = w.depth[r.from], bottom = w.depth[r.to] + w.step;
     const range = `${num(top, 2)}–${num(bottom, 2)}`;
-    const f = FACIES[w.edits.get(r.from) ?? r.value];
+    const f = FACIES[r.final];
+    const [editFrom, editTo] = editBounds(w, r.from, r.to);
     const changed = isChanged(r), doubt = isDoubt(r);
     return `
       <tr data-from="${r.from}" data-to="${r.to}" class="${doubt ? "doubt" : ""} ${changed ? "changed" : ""}">
@@ -380,22 +399,21 @@ function renderIntervals() {
           <span class="facies-name">${esc(f.name)}</span>
           ${changed ? `<span class="interval-detail">Прогноз: ${FACIES[r.value].code}</span>` : ""}</td>
         <td><span class="mono">${pct(r.conf)}</span>${doubt ? '<span class="interval-detail">Ниже порога</span>' : ""}</td>
-        <td><button type="button" class="btn ghost small interval-edit" aria-label="Изменить фацию на глубине ${range} м">Изменить</button></td>
+        <td><button type="button" class="btn ghost small interval-edit" ${editFrom > editTo ? 'disabled title="Вне выбранного участка"' : ""} aria-label="Изменить фацию на глубине ${range} м">Изменить</button></td>
       </tr>`;
   }).join("") || '<tr class="empty"><td colspan="4">Таких интервалов нет</td></tr>';
 
-  const changed = w.edits.size;
+  const changed = w.intervals.filter(isChanged).length;
   $("#download-depth").textContent = changed ? `Скачать результат · правок: ${changed}` : "Скачать результат";
 }
 
-function applyEdit(from, value) {
+function applyEdit(from, to, value) {
   const w = well();
-  const interval = w.intervals.find((r) => r.from === from);
-  if (value === interval.value) w.edits.delete(from); else w.edits.set(from, value);
-  if (w.edits.size) {
-    w.final = Int8Array.from(w.pred);
-    for (const r of w.intervals) if (w.edits.has(r.from)) w.final.fill(w.edits.get(r.from), r.from, r.to + 1);
-  } else w.final = null;
+  const final = w.final ?? Int8Array.from(w.pred);
+  if (value === "reset") final.set(w.pred.subarray(from, to + 1), from);
+  else final.fill(Number(value), from, to + 1);
+  w.final = final.some((facies, i) => facies !== w.pred[i]) ? final : null;
+  w.intervals = buildIntervals(w);
   redrawPlotKeepingPlace();
   renderComposition();
   renderIntervals();
@@ -423,7 +441,7 @@ function downloadIntervals() {
   const header = [`Кровля, ${w.unit}`, `Подошва, ${w.unit}`, `Мощность, ${w.unit}`, "Прогноз", "Уверенность", "Сомнительно", "Решение геолога", "Модель"];
   const rows = w.intervals.map((r) => {
     const top = w.depth[r.from], bottom = w.depth[r.to] + w.step;
-    return [top, bottom, bottom - top, faciesLabel(r.value), r.conf, r.conf < state.threshold ? "да" : "нет", faciesLabel(w.edits.get(r.from) ?? r.value), variants[selected].name];
+    return [top, bottom, bottom - top, faciesLabel(r.value), r.conf, r.conf < state.threshold ? "да" : "нет", faciesLabel(r.final), variants[selected].name];
   });
   download(`${w.name}_интервалы.csv`, toCSV(header, rows, state.source.table.format));
 }
@@ -634,29 +652,44 @@ $("#interval-section").addEventListener("change", (e) => {
   renderIntervals();
 });
 const intervalDialog = $("#interval-edit");
+function openFaciesEditor(from, to, trigger) {
+  const w = well();
+  const classes = w.final ?? w.pred;
+  const current = classes.subarray(from, to + 1);
+  const sameFacies = current.every(value => value === current[0]);
+  const select = $("#interval-facies");
+  select.replaceChildren(new Option("Выберите фацию", ""), ...FACIES_IDS.map(k => new Option(faciesLabel(k), k)),
+    new Option("Вернуть прогноз модели", "reset"));
+  select.required = true;
+  select.value = sameFacies ? String(current[0]) : "";
+  intervalDialog.dataset.from = from;
+  intervalDialog.dataset.to = to;
+  intervalDialog.dataset.trigger = trigger;
+  $("#interval-edit-info").textContent = `Глубины ${num(w.depth[from], 6)}–${num(w.depth[to], 6)} м · ${points(to - from + 1)}`;
+  intervalDialog.showModal();
+}
+
+$("#edit-section").addEventListener("click", () => openFaciesEditor(...well().section, "section"));
 $("#intervals").addEventListener("click", (e) => {
   const button = e.target.closest("button");
-  if (!button) return;
+  if (!button || button.disabled) return;
   const { from, to } = button.closest("tr").dataset;
   if (button.matches(".interval-depth")) {
     state.plot.focus(+from, +to);
     return;
   }
-  const w = well(), interval = w.intervals.find(r => r.from === +from);
-  intervalDialog.dataset.from = from;
-  $("#interval-edit-info").textContent = `${button.closest("tr").querySelector(".interval-depth").textContent} м · Прогноз: ${faciesLabel(interval.value)}`;
-  const select = $("#interval-facies");
-  select.replaceChildren(...FACIES_IDS.map(k => new Option(faciesLabel(k), k)));
-  select.value = w.edits.get(+from) ?? interval.value;
-  intervalDialog.showModal();
+  const bounds = editBounds(well(), +from, +to);
+  if (bounds[0] <= bounds[1]) openFaciesEditor(...bounds, "row");
 });
 intervalDialog.querySelector("form").addEventListener("submit", (event) => {
   if (event.submitter?.value !== "save") return;
   event.preventDefault();
+  const { from, to, trigger } = intervalDialog.dataset;
+  const value = $("#interval-facies").value;
   intervalDialog.close();
-  const from = +intervalDialog.dataset.from;
-  applyEdit(from, +$("#interval-facies").value);
-  const target = $(`#intervals [data-from="${from}"] .interval-edit`) ?? $('#interval-filter [aria-pressed="true"]');
+  applyEdit(+from, +to, value);
+  const target = trigger === "section" ? $("#edit-section") :
+    $(`#intervals [data-from="${from}"] .interval-edit`) ?? $('#interval-filter [aria-pressed="true"]');
   target.focus({ preventScroll: true });
 });
 $("#download-depth").addEventListener("click", downloadDepth);

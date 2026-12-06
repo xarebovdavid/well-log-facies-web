@@ -45,8 +45,8 @@ code { background: var(--surface-2); padding: .1em .3em; font-size: .88em; }
 .brand img { display: block; object-fit: contain; }
 @media (max-width: 760px) {
   .brand { gap: 5px; }
-  .brand .gazprom-logo { width: clamp(55px, 16vw, 72px); height: auto; }
-  .brand .contest-logo { width: clamp(40px, 11vw, 48px); height: auto; }
+  .brand .gazprom-logo { width: clamp(60px, 18vw, 85px); height: auto; }
+  .brand .contest-logo { width: clamp(44px, 13vw, 58px); height: auto; }
 }
 .tabs { display: flex; align-self: stretch; gap: clamp(12px,2.6vw,40px); }
 .tab { border: 0; padding: 0; background: transparent; font-weight: 550; color: var(--muted); position: relative; cursor: pointer; }
