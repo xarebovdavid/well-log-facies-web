@@ -7,7 +7,7 @@
   <meta name="description" content="Загрузите каротаж скважины и получите планшет с прогнозом фаций, уверенностью модели и сомнительными интервалами. Данные обрабатываются в браузере.">
   <meta name="theme-color" content="#ffffff">
   <link rel="icon" href="assets/contest-logos.svg?v=2#favicon" type="image/svg+xml">
-  <link rel="stylesheet" href="css/style.css?v=interval-sidebar1">
+  <link rel="stylesheet" href="css/style.css?v=interval-sidebar2">
 </head>
 <body>
   <header class="nav">
@@ -185,7 +185,8 @@
             </div>
             <div class="table-wrap">
               <table class="intervals">
-                <thead><tr><th scope="col">Глубина, м</th><th scope="col">Фация</th><th scope="col" title="Средняя уверенность модели">Уверенность</th><th scope="col">Правка</th></tr></thead>
+                <colgroup><col class="interval-col-depth"><col><col class="interval-col-confidence"><col class="interval-col-edit"></colgroup>
+                <thead><tr><th scope="col">Глубина, м</th><th scope="col">Фация</th><th scope="col" aria-label="Средняя уверенность модели"><abbr title="Средняя уверенность модели">Увер.</abbr></th><th scope="col">Правка</th></tr></thead>
                 <tbody id="intervals"></tbody>
               </table>
             </div>

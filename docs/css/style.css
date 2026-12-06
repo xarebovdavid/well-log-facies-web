@@ -157,8 +157,8 @@ code { background: var(--surface-2); padding: .1em .3em; font-size: .88em; }
 .metric.warn .metric-value { color: var(--warn); }
 .metric.good .metric-value { color: var(--good); }
 
-.ws-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 32%); gap: 20px; align-items: start; }
-#intervals-panel th { white-space: normal; }
+.ws-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(385px, 34%); gap: 20px; align-items: start; }
+
 @media (min-width: 1041px) and (min-height: 600px) {
   #intervals-panel {
     position: sticky; top: calc(var(--nav-h) + 4px);
@@ -288,11 +288,14 @@ tr:last-child td { border-bottom: 0; }
 .interval-detail { display: block; font-size: .78rem; color: var(--muted); }
 .intervals .doubt td:nth-child(3) { color: var(--warn); }
 .intervals .doubt td:nth-child(3) .interval-detail { color: inherit; }
-@media (max-width: 540px) {
-  .intervals th,.intervals td { padding: 8px 5px; }
-  .intervals th { white-space: normal; }
-  .intervals .interval-edit { padding-inline: 6px; }
-}
+.intervals { table-layout: fixed; }
+.interval-col-depth { width: 25%; }
+.interval-col-confidence { width: 17%; }
+.interval-col-edit { width: 25%; }
+.intervals th,.intervals td { padding: 8px clamp(5px, .55vw, 9px); }
+.intervals th { white-space: normal; }
+.intervals td { overflow-wrap: anywhere; }
+.intervals .interval-edit { max-width: 100%; padding: 7px 5px; }
 .intervals tr.doubt td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
 .intervals tr.changed { background: rgba(0, 121, 194, 0.08); }
 .intervals tr.empty td { padding: 28px; text-align: center; color: var(--muted); cursor: default; }
